@@ -1,0 +1,6 @@
+mod:
+name: RealDeath
+category: Scripts
+tags: [ambulance, death, respawn, medic, realism, vise]
+game-version: "1.0.2.1"
+vise: true

@@ -1,0 +1,116 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and release, for example v0.2.0
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Check version
+        id: version
+        run: |
+          $version = & ./scripts/version.ps1
+          if ($env:TAG -ne "v$version") {
+              throw "Tag $env:TAG does not match version $version in CMakeLists.txt"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Configure
+        run: cmake -S . -B build -A x64
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package
+        run: ./scripts/package.ps1
+
+      - name: Write release notes
+        run: ./scripts/release-notes.ps1 -Checksums bin/dist/SHA256SUMS.txt
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create $env:TAG `
+            "bin/dist/RealDeath-$env:VERSION-windows-x64.zip" `
+            bin/dist/RealDeath.asi `
+            bin/dist/SHA256SUMS.txt `
+            --title "RealDeath $env:VERSION" `
+            --notes-file bin/dist/release-notes.md `
+            --verify-tag
+
+  gta6mods:
+    name: Update GTA 6 Mods
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Check the mod number
+        id: listing
+        run: |
+          if grep -qE '^mod: *[0-9]+ *$' .gta6mods/mod.yml; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo '::warning::Not published on GTA 6 Mods. Fill in the mod number in .gta6mods/mod.yml first.'
+          fi
+
+      - name: Get the release
+        if: steps.listing.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --pattern 'RealDeath-*-windows-x64.zip' --dir dist
+          gh release view "$TAG" --json body --jq '.body | split("\n## Install")[0]' > .gta6mods/changelog.md
+
+      - name: Add the pictures
+        if: steps.listing.outputs.ready == 'true'
+        run: |
+          mkdir -p .gta6mods/images
+          cp assets/branding/cover.png .gta6mods/images/1-cover.png
+
+      - name: Publish
+        if: steps.listing.outputs.ready == 'true'
+        uses: gta6mods-site/publish@v1
+        with:
+          file: dist/RealDeath-*-windows-x64.zip
+          version: ${{ needs.release.outputs.version }}

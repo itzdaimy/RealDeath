@@ -1,0 +1,25 @@
+## Install
+
+1. Install [VISE 1.0.1](https://github.com/letilav0/VISE/releases/tag/v1.0.1) if you don't have it yet.
+2. Download the .zip and extract it.
+3. Close the game and copy `RealDeath.asi` into your VISE `plugins` folder.
+
+There is nothing to set up.
+
+## Controls
+
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Skip, hold for a second | Backspace | Circle, B |
+
+## Update
+
+Close the game and replace `plugins/RealDeath.asi`.
+
+## Remove
+
+Close the game and delete `plugins/RealDeath.asi`.
+
+## Not working?
+
+Look for lines that start with `RealDeath:` in `vise.log`. The [README](https://github.com/itzdaimy/RealDeath#not-working) explains what they mean.

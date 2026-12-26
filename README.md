@@ -1,0 +1,95 @@
+<p align="center">
+  <img src="assets/branding/social.png" alt="RealDeath, an ambulance comes for you in GTA VI story mode" width="840">
+</p>
+
+<h1 align="center">RealDeath</h1>
+
+<p align="center">
+  When you die in offline GTA VI story mode, an ambulance comes to get you back on your feet.
+</p>
+
+You no longer wake up at the hospital right away. You stay on the ground, an ambulance drives to you with its siren on, and two medics get out to treat you. Don't feel like waiting? Hold one button and you get the normal respawn.
+
+<p align="center">
+  <img src="assets/screenshots/medics_here.png" alt="Two medics next to you on the ground, with the skip button in the corner" width="840">
+</p>
+
+## Features
+
+- A real ambulance with a driver and a medic, with lights and siren, that also drives off the road to get to you
+- Shows up on your minimap, so you can see it coming
+- Two medics who walk to you, treat you and drive off again
+- You get up where you died, with half your health
+- Your stars are cleared, and everyone leaves you alone until you are up
+- Uses the game's own text and button prompt
+- Skip at any time, on keyboard and controller
+
+## The normal respawn
+
+You still go to the hospital when:
+
+- you skip
+- you are on a mission, because the game handles those itself
+- you are in water
+- there is no road anywhere near you
+- the ambulance can't get to you within 90 seconds, is wrecked, or the medics can't reach you
+
+## Compatibility
+
+| | Supported |
+| --- | --- |
+| Game | GTA VI 1.0.2.1, offline story mode |
+| Plugin host | VISE 1.0.1 |
+| System | Windows 10 or 11, x64 |
+
+RealDeath checks the game build when it starts and does not load on anything else.
+
+## Install
+
+1. Install [VISE 1.0.1](https://github.com/letilav0/VISE/releases/tag/v1.0.1) if you don't have it yet.
+2. Download `RealDeath-<version>-windows-x64.zip` from the [latest release](https://github.com/itzdaimy/RealDeath/releases/latest) and extract it.
+3. Close the game and copy `RealDeath.asi` into your VISE `plugins` folder.
+
+There is nothing to set up. To update, replace the file. To remove the mod, delete it. RealDeath keeps no files of its own and changes nothing in your save.
+
+## Controls
+
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Skip, hold for a second | Backspace | Circle, B |
+
+## Not working?
+
+Look for lines that start with `RealDeath:` in `vise.log`.
+
+| Message | Meaning |
+| --- | --- |
+| `loaded, v…` | The mod is running. |
+| `needs GTA VI build 1.0.2.1` | Your game build is not supported. |
+| `rescue: normal respawn, …` | You got the normal respawn, with the reason. |
+| `ambulance: no closer at …` | The ambulance was stuck, so it was put on a road closer to you or the medics walk the last part. |
+| `stopped, …` | Something went wrong and the mod turned itself off. Restart the game. |
+
+Nothing happens when you die? Turn off god mode in other mods, and check that you are not on a mission. Other mods that change what happens when you die can get in the way.
+
+Found a problem? Open an [issue](https://github.com/itzdaimy/RealDeath/issues) with every `RealDeath:` line from `vise.log`.
+
+## Building
+
+```powershell
+cmake -S . -B build -A x64
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+```
+
+You need Visual Studio 2022 or newer with the C++ desktop workload and CMake 3.24 or newer. The VISE SDK is downloaded and verified automatically. See [building and releasing](documentation/building.md) for the test build.
+
+## Credits
+
+- [VISE](https://github.com/letilav0/VISE) by letilav0, the plugin host and SDK
+
+## License
+
+RealDeath is released under the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for the VISE SDK.
+
+RealDeath is a fan project. It is not affiliated with or endorsed by Rockstar Games or Take-Two Interactive. Grand Theft Auto is a trademark of Take-Two Interactive.
