@@ -28,14 +28,14 @@ The release build is the default, so a forgotten option never ships the tests. E
 3. Commit, tag and push:
 
    ```powershell
-   git tag -a v0.2.0 -m "RealDeath 0.2.0"
-   git push origin main v0.2.0
+   git tag -a v0.2.1 -m "RealDeath 0.2.1"
+   git push origin main v0.2.1
    ```
 
 The [release workflow](../.github/workflows/release.yml) builds and tests the tag, publishes the zip on GitHub and updates the page on GTA 6 Mods.
 
 ## GTA 6 Mods
 
-The upload is skipped until `.gta6mods/mod.yml` has the number of the mod. Make the page on the site once, link this repository there under **Publish from GitHub**, and fill in the number. After that every release replaces the page with what is in `.gta6mods`, the pictures in `assets` and the changes from the changelog.
+The page is [mod 33](https://gta6mods.site/mod/33). This repository has to be linked there once, under **Publish from GitHub** on the edit page. Every release then replaces the page with what is in `.gta6mods`, the pictures from the **Add the pictures** step in the release workflow, and the changes from the changelog.
 
 For a new game build, change `REALDEATH_GAME_BUILD` in `CMakeLists.txt` and `game-version` in `mod.yml`. Packaging stops when they differ.

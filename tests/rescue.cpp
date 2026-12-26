@@ -46,6 +46,7 @@ struct FakeGame {
     bool ignored = false;
     int stars = 0;
     int marks = 0;
+    int walks = 0;
     std::string objective;
 } fake;
 
@@ -201,14 +202,15 @@ vise_status_t VISE_CALL invoke(void*, std::uint64_t native, vise_native_ctx_v1* 
     }
     case VEHICLE::_SET_VEHICLE_SPECIAL_LIGHTS: fake.siren = args[2] != 0; return VISE_OK;
     case VEHICLE::IS_VEHICLE_SIREN_ON: return answer(fake.siren);
-    case ENTITY::_DELETE_ENTITY_DEFERRED: fake.things.erase(args[1]); return VISE_OK;
+    case ENTITY::_DELETE_ENTITY_DEFERRED: return VISE_OK;
+    case VEHICLE::DELETE_VEHICLE:
     case ENTITY::DELETE_ENTITY: {
         std::uint64_t target[2];
         std::memcpy(target, reinterpret_cast<const void*>(args[0]), sizeof(target));
         fake.things.erase(target[1]);
         return VISE_OK;
     }
-    case vise::pools::snapshot_hash: return answer(fake.things.size());
+    case vise::pools::snapshot_hash: ++fake.walks; return answer(fake.things.size());
     case vise::pools::snapshot_at_hash: return handle(std::next(fake.things.begin(), static_cast<int>(args[1]))->first);
     case ENTITY::SET_ENTITY_INVINCIBLE: fake.invincible = args[2] != 0; return VISE_OK;
     case ENTITY::SET_ENTITY_HEALTH: fake.health = static_cast<int>(args[2]); return VISE_OK;
@@ -356,6 +358,7 @@ int main()
                                   fake.objective.empty(); };
 
     play(500);
+    fake.walks = 0;
     fake.stars = 3;
     die(world, false);
     play(3'000);
@@ -363,6 +366,7 @@ int main()
     expect(fake.objective.starts_with("An ambulance") && fake.marks == 1, "you see that help is coming");
     play(100'000);
     expect(rescue.phase() == Rescue::Step::ready && fake.health == 100 && !fake.ragdoll && clean(), "the medics get you up");
+    expect(fake.walks <= (REALDEATH_DEV ? 3 : 0), "cleaning up doesn't slow the game down");
 
     die(world, false);
     play(3'000);

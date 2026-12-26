@@ -11,7 +11,7 @@
 You no longer wake up at the hospital right away. You stay on the ground, an ambulance drives to you with its siren on, and two medics get out to treat you. Don't feel like waiting? Hold one button and you get the normal respawn.
 
 <p align="center">
-  <img src="assets/screenshots/medics_here.png" alt="Two medics next to you on the ground, with the skip button in the corner" width="840">
+  <img src="assets/screenshots/medics_here.jpg" alt="Two medics next to you on the ground, with the skip button in the corner" width="840">
 </p>
 
 ## Features

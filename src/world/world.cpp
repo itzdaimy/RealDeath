@@ -20,8 +20,7 @@ constexpr std::uint64_t load_time = 8'000;
 constexpr std::uint64_t arrival_time = 10'000;
 constexpr std::uint64_t late_arrival_time = 60'000;
 constexpr std::uint64_t model_time = 3'000;
-constexpr std::uint64_t deferred_time = 6'000;
-constexpr int most_tries = 4;
+constexpr std::uint64_t check_time = 1'000;
 
 const char* name(World::Kind kind)
 {
@@ -136,30 +135,17 @@ void World::step(Thing& thing, std::uint64_t now)
     case Phase::leaving:
         if (thing.kind == Kind::vehicle && (vehicle() == thing.entity || occupied(thing.entity)))
             return;
-        ++thing.tries;
         take_out(thing);
         thing.phase = Phase::checking;
         thing.since = now;
-        thing.next_try = now + 1000;
+        if constexpr (!REALDEATH_DEV)
+            give_up(thing);
         return;
-    case Phase::checking: {
-        if (now < thing.next_try)
+    case Phase::checking:
+        if (now - thing.since < check_time)
             return;
-        const bool there = still_there(thing);
-        if (there && deferred(thing) && now - thing.since < deferred_time) {
-            thing.next_try = now + 1000;
-            return;
-        }
-        log(std::string(name(thing.kind)) + (there ? " still there" : " gone") + " after try " + std::to_string(thing.tries) + ", " + seconds(now - thing.since));
-        if (!there)
-            return give_up(thing);
-        thing.phase = Phase::leaving;
-        if (thing.tries < most_tries)
-            return;
-        alignas(16) NativeHandle target = thing.entity;
-        game.run(ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED, &target);
+        log(std::string(name(thing.kind)) + (still_there(thing) ? " still there" : " gone"));
         return give_up(thing);
-    }
     case Phase::gone:
         return;
     }
@@ -181,12 +167,8 @@ void World::release_model(Thing& thing) const
 
 void World::take_out(const Thing& thing) const
 {
-    const Stopwatch watch{*this, deferred(thing) ? "a deferred delete" : "a direct delete"};
+    const Stopwatch watch{*this, "removing something"};
     game.run(ENTITY::SET_ENTITY_AS_MISSION_ENTITY, thing.entity, true, true);
-    if (deferred(thing)) {
-        game.run(ENTITY::_DELETE_ENTITY_DEFERRED, thing.entity);
-        return;
-    }
     alignas(16) NativeHandle target = thing.entity;
     game.run(thing.kind == Kind::person ? ENTITY::DELETE_ENTITY : VEHICLE::DELETE_VEHICLE, &target);
 }
@@ -259,10 +241,8 @@ void World::leave_now()
 {
     for (auto& thing : things | std::views::reverse) {
         const bool ours = thing.phase == Phase::here || thing.phase == Phase::leaving;
-        if (ours && !(thing.kind == Kind::vehicle && vehicle() == thing.entity)) {
-            thing.tries = 1;
+        if (ours && !(thing.kind == Kind::vehicle && vehicle() == thing.entity))
             take_out(thing);
-        }
         give_up(thing);
     }
     things.clear();

@@ -4,6 +4,12 @@ All notable changes to RealDeath are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-26
+
+### Fixed
+
+- Small stutters after the ambulance drove off.
+
 ## [0.2.0] - 2026-12-26
 
 The first version.
@@ -16,5 +22,6 @@ The first version.
 - Hold Backspace, B or circle to skip and get the normal respawn at the hospital.
 - The normal respawn on missions, in water, far from a road, or when the ambulance can't get to you.
 
-[Unreleased]: https://github.com/itzdaimy/RealDeath/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/itzdaimy/RealDeath/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/itzdaimy/RealDeath/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/itzdaimy/RealDeath/releases/tag/v0.2.0

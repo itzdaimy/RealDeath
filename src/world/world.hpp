@@ -56,9 +56,7 @@ private:
         float heading = 0;
         Phase phase = Phase::loading;
         std::uint64_t since = 0;
-        std::uint64_t next_try = 0;
         std::uint32_t request = 0;
-        int tries = 0;
         NativeHandle entity;
         bool unwanted = false;
         bool model_held = true;
@@ -67,7 +65,6 @@ private:
     void step(Thing& thing, std::uint64_t now);
     void give_up(Thing& thing) const;
     void release_model(Thing& thing) const;
-    static bool deferred(const Thing& thing) { return (thing.kind == Kind::vehicle) == (thing.tries % 2 == 1); }
     void take_out(const Thing& thing) const;
     bool still_there(const Thing& thing) const;
     bool occupied(NativeHandle vehicle) const;
