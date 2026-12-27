@@ -1,8 +1,10 @@
 #pragma once
 
+#include "game/settings.hpp"
 #include "rescue/admission.hpp"
 
 #include <algorithm>
+#include <ranges>
 
 namespace realdeath {
 
@@ -22,9 +24,11 @@ inline constexpr std::array hospitals{
     Hospital{"Capri Regional Medical Center", {}, Spot{{-6861.14f, -111.03f, 6.68f}, 4.080f}},
 };
 
-inline const Hospital& nearest_hospital(Vec3 from)
+inline const Hospital* nearest_hospital(Vec3 from, const Settings& settings)
 {
-    return *std::ranges::min_element(hospitals, {}, [&](const Hospital& one) { return flat_distance(from, (one.bed ? *one.bed : *one.door).place); });
+    auto open = hospitals | std::views::filter([&](const Hospital& one) { return settings.goes_to(one.name); });
+    const auto nearest = std::ranges::min_element(open, {}, [&](const Hospital& one) { return flat_distance(from, (one.bed ? *one.bed : *one.door).place); });
+    return nearest == open.end() ? nullptr : &*nearest;
 }
 
 }

@@ -7,7 +7,9 @@ namespace realdeath {
 
 App::App(vise::Host host, const std::string& version) : world(host), tests(world, death, version)
 {
-    world.log(std::string("settings: hospital ") + (settings.hospital() ? "on" : "off"));
+    const auto open = std::ranges::count_if(hospitals, [&](const Hospital& one) { return settings.goes_to(one.name); });
+    world.log(std::string("settings: hospital ") + (settings.hospital() ? "on" : "off") + ", " + std::to_string(open) + " of " +
+              std::to_string(hospitals.size()) + " to go to");
 }
 
 App::~App()

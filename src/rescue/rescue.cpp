@@ -1,6 +1,5 @@
 #include "rescue/rescue.hpp"
 #include "game/text.hpp"
-#include "rescue/hospitals.hpp"
 #include "world/roads.hpp"
 
 #include <utility>
@@ -109,12 +108,13 @@ void Rescue::wait_for_help(bool skip_held, std::uint64_t now)
     }
     if (skip.update(skip_held, now) || prompt.done(world))
         return give_up("skipped", now);
-    if (help->treated() && settings.hospital()) {
-        fallen = {world.position(world.player()), world.heading(world.player())};
-        ride.start(*help, body, {}, now);
-        return enter(Step::riding, now);
-    }
     if (help->treated()) {
+        fallen = {world.position(world.player()), world.heading(world.player())};
+        hospital = settings.hospital() ? nearest_hospital(fallen.place, settings) : nullptr;
+        if (hospital) {
+            ride.start(*help, body, {}, now);
+            return enter(Step::riding, now);
+        }
         body.get_up(world, health_after, now);
         world.log("rescue: up again " + seconds(death.since(now)) + " after dying");
         return enter(Step::rising, now);
@@ -144,11 +144,10 @@ void Rescue::ride_along(bool skip_held, std::uint64_t now)
 
 void Rescue::wake_up(std::uint64_t now)
 {
-    const auto& hospital = nearest_hospital(fallen.place);
-    world.log("rescue: to " + std::string(hospital.name) + ", " + seconds(death.since(now)) + " after dying");
+    world.log("rescue: to " + std::string(hospital->name) + ", " + seconds(death.since(now)) + " after dying");
     ride.finish();
     truce.end();
-    admission.start({hospital.bed, hospital.door.value_or(fallen)}, now);
+    admission.start({hospital->bed, hospital->door.value_or(fallen)}, now);
     enter(Step::waking, now);
 }
 

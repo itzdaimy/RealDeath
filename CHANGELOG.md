@@ -4,6 +4,12 @@ All notable changes to RealDeath are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-27
+
+### Added
+
+- Choose which hospitals you can wake up at. Every hospital has its own line in `RealDeath.ini`, and you go to the nearest one that is on. They are all on by default.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added
@@ -51,7 +57,8 @@ The first version.
 - Hold Backspace, B or circle to skip and get the normal respawn at the hospital.
 - The normal respawn on missions, in water, far from a road, or when the ambulance can't get to you.
 
-[Unreleased]: https://github.com/itzdaimy/RealDeath/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/itzdaimy/RealDeath/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/itzdaimy/RealDeath/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/itzdaimy/RealDeath/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/itzdaimy/RealDeath/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/itzdaimy/RealDeath/compare/v0.2.0...v0.2.1

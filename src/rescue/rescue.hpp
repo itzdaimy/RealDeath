@@ -6,6 +6,7 @@
 #include "rescue/death.hpp"
 #include "rescue/down.hpp"
 #include "rescue/helicopter.hpp"
+#include "rescue/hospitals.hpp"
 #include "rescue/ride.hpp"
 #include "rescue/skip.hpp"
 #include "rescue/truce.hpp"
@@ -57,6 +58,7 @@ private:
     Ride ride{world, fade};
     Admission admission{world, fade};
     Spot fallen;
+    const Hospital* hospital = nullptr;
     Skip skip;
     Truce truce{world};
     Objective objective;

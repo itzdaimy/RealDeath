@@ -38,6 +38,7 @@ You no longer wake up somewhere nearby right away. You stay on the ground, an am
 - A short ride in the back, in first person, and then you wake up at the nearest hospital with half your health
 - Seven hospitals all over the map. In Vice City Hospital you wake up in a bed, at the others in front of the entrance
 - Would you rather get up where you died? Turn the hospital off in the [settings](#settings)
+- Choose which hospitals you can wake up at, for example only the big one in Vice City
 - Your stars are cleared, the police stop looking for you, and people who were fighting you walk away
 - Everyone leaves you alone until 20 seconds after you wake up
 - Uses the game's own text and button prompt
@@ -78,6 +79,21 @@ The mod makes `RealDeath.ini` in your `plugins` folder the first time it starts.
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `hospital` | `1` | You ride along and wake up in the hospital. With `0` you get up where you died. |
+
+Under `[Hospitals]` every hospital has its own line. Put the ones you don't want on `0`, and you wake up at the nearest one that is left. This way you always go to Vice City Hospital:
+
+```ini
+[Hospitals]
+Vice City Hospital=1
+Brooks Health Care=0
+St. Vitus Medical Center=0
+Belville Hospital=0
+Ambrosia Hospital=0
+Key Lento Medical Offices=0
+Capri Regional Medical Center=0
+```
+
+With all of them on `0` you get up where you died.
 
 ## Controls
 

@@ -461,6 +461,15 @@ int main()
         expect(settings.hospital() && read_file(file).find("hospital=1") != std::string::npos, "the settings file is made with everything on");
         write_file(file, "[RealDeath]\r\nhospital=0\r\n");
         expect(!settings.hospital() && !Settings(file).hospital(), "an option can be turned off, and stays off");
+        expect(std::ranges::all_of(hospitals, [&](const Hospital& one) { return read_file(file).find(std::string(one.name) + "=1") != std::string::npos; }),
+               "every hospital gets a line in an older settings file");
+        std::string only_one = "[Hospitals]\r\n";
+        for (const auto& one : hospitals)
+            only_one += std::string(one.name) + (one.bed ? "=1\r\n" : "=0\r\n");
+        write_file(file, only_one);
+        const Settings chosen(file);
+        const auto* far_away = nearest_hospital({-5600, 5000, 38}, chosen);
+        expect(far_away && far_away->name == "Vice City Hospital", "with one hospital on you always go there");
         std::filesystem::remove(file);
     }
 
@@ -631,10 +640,11 @@ int main()
     fake.field = false;
     fake.only_road.reset();
 
-    expect(nearest_hospital({900, 1900, 3}).name == "St. Vitus Medical Center" && nearest_hospital({-1500, 3200, 9}).name == "Belville Hospital" &&
-               nearest_hospital({-500, 1000, 3}).name == "Vice City Hospital",
+    const auto nearest = [&](Vec3 from) { return nearest_hospital(from, settings)->name; };
+    expect(nearest({900, 1900, 3}) == "St. Vitus Medical Center" && nearest({-1500, 3200, 9}) == "Belville Hospital" &&
+               nearest({-500, 1000, 3}) == "Vice City Hospital",
            "you go to the nearest hospital");
-    expect(nearest_hospital({-5600, 5000, 38}).name == "Ambrosia Hospital" && nearest_hospital({-6400, 500, 9}).name == "Capri Regional Medical Center",
+    expect(nearest({-5600, 5000, 38}) == "Ambrosia Hospital" && nearest({-6400, 500, 9}) == "Capri Regional Medical Center",
            "also in the west");
     expect(std::ranges::all_of(hospitals, [](const Hospital& one) { return one.bed || one.door; }), "every hospital has a place to wake up");
 
@@ -655,6 +665,16 @@ int main()
         expect(rescue.phase() == Rescue::Step::ready && !fake.black && !fake.frozen && !fake.first_person && clean(), "and nothing is left behind");
         fake.things[1].place = home;
     }
+
+    std::string none = "[RealDeath]\r\nhospital=1\r\n[Hospitals]\r\n";
+    for (const auto& one : hospitals)
+        none += std::string(one.name) + "=0\r\n";
+    write_file(options, none);
+    const Vec3 fell = fake.things[1].place;
+    die(world, false);
+    play(100'000);
+    expect(rescue.phase() == Rescue::Step::ready && flat_distance(fake.things[1].place, fell) < 5 && fake.health == 100 && clean(),
+           "with every hospital off you get up where you died");
     hospital(false);
 
     fake.mission = true;

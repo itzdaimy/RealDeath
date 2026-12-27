@@ -22,6 +22,7 @@ The game still puts you somewhere near where you died when you skip, on missions
 
 - It needs GTA VI 1.0.2.1 and VISE 1.0.1, and only works in offline story mode.
 - Would you rather get up where you died? Set `hospital=0` in `RealDeath.ini`, which the mod makes in your `plugins` folder.
+- Only want the big hospital in Vice City? Every hospital has its own line in that file. Set the others to `0`.
 - It changes nothing in your save.
 - God mode in another mod means you don't die, so nobody comes.
 
