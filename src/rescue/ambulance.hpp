@@ -1,5 +1,6 @@
 #pragma once
 
+#include "rescue/help.hpp"
 #include "rescue/medic.hpp"
 #include "world/mark.hpp"
 
@@ -7,12 +8,6 @@
 #include <optional>
 
 namespace realdeath {
-
-struct Paint {
-    std::string_view name;
-    std::string_view model;
-    std::uint32_t preset;
-};
 
 inline constexpr std::array<Paint, 8> paints{{
     {"Declasse 1", "ambulance", 0x7F996E99},
@@ -25,7 +20,7 @@ inline constexpr std::array<Paint, 8> paints{{
     {"Interstate 2", "ambulance2", 0xFA358EC9},
 }};
 
-class Ambulance {
+class Ambulance : public Help {
 public:
     enum class Step : std::uint8_t { away, coming, boarding, driving, helping, leaving, gone, failed };
 
@@ -36,18 +31,22 @@ public:
     };
 
     explicit Ambulance(World& world) : world(world), driver(world), medic(world) {}
-    ~Ambulance() { dismiss(); }
+    ~Ambulance() override { dismiss(); }
 
     bool call(NativeHandle patient, const Order& order, std::uint64_t now);
-    void update(std::uint64_t now);
-    void dismiss();
+    void update(std::uint64_t now) override;
+    void dismiss() override;
+    void call_off(std::uint64_t now);
 
     Step step() const { return at; }
     const Medic& helper() const { return medic; }
-    bool treated() const { return driver.treated() || medic.treated(); }
-    bool over() const { return at == Step::leaving || at == Step::gone || at == Step::failed; }
+    std::string_view name() const override { return "ambulance"; }
+    bool here() const override { return at == Step::helping; }
+    bool treated() const override { return driver.treated() || medic.treated(); }
+    bool over() const override { return at == Step::leaving || at == Step::gone || at == Step::failed; }
+    bool taking_long(std::uint64_t now) const;
     float left() const;
-    std::string describe() const;
+    std::string describe() const override;
 
 private:
     void enter(Step next, std::uint64_t now);
@@ -76,6 +75,7 @@ private:
     std::uint64_t called = 0;
     std::uint64_t closer_since = 0;
     float closest = 0;
+    float started_at = 0;
     bool stopping = false;
     bool asked = false;
     bool painted = false;

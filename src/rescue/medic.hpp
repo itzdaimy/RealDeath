@@ -20,6 +20,11 @@ struct Care {
 };
 inline constexpr std::array<Care, 3> cares{{{"Inspect the ground", 0x0E726ECF}, {"Kneel and inspect", 0x1A9338C9}, {"Just stand", 0}}};
 
+struct Seat {
+    NativeHandle car;
+    int number = 0;
+};
+
 class Medic {
 public:
     enum class Step : std::uint8_t { away, coming, dressing, ready, leaving_car, walking, treating, returning, boarding, done, failed };
@@ -29,7 +34,7 @@ public:
     Medic(const Medic&) = delete;
     Medic& operator=(const Medic&) = delete;
 
-    bool call(std::uint64_t model, Look look, Vec3 place, float heading, std::uint64_t now);
+    bool call(std::uint64_t model, Look look, Vec3 place, float heading, std::uint64_t now, Seat ride = {});
     void sit_in(NativeHandle car, int seat);
     void help(NativeHandle patient, Care care, float turn, std::uint64_t now);
     void update(std::uint64_t now);

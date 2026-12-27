@@ -32,13 +32,15 @@ void Medic::fail(std::string reason)
     world.log("medic: " + why);
 }
 
-bool Medic::call(std::uint64_t kind, Look wanted, Vec3 place, float heading, std::uint64_t now)
+bool Medic::call(std::uint64_t kind, Look wanted, Vec3 place, float heading, std::uint64_t now, Seat ride)
 {
     dismiss();
     why.clear();
     look = wanted;
     model = kind;
     home = place;
+    car = ride.car;
+    seat = ride.number;
     if (look == Look::passer_by) {
         const auto around = passers_by(world, world.position(world.player()), 150);
         if (around.empty() || !clothes.copy(world.game, around.front())) {
@@ -153,7 +155,11 @@ void Medic::update(std::uint64_t now)
     }
 
     switch (at) {
-    case Step::coming: enter(Step::dressing, now); [[fallthrough]];
+    case Step::coming:
+        if (car.valid())
+            sit_in(car, seat);
+        enter(Step::dressing, now);
+        [[fallthrough]];
     case Step::dressing: return dress(now);
     case Step::leaving_car:
         if (!game.read<bool>(PED::IS_PED_IN_ANY_VEHICLE, person, false, false, false).value_or(false) && now - since > 500)

@@ -41,6 +41,8 @@ public:
     std::uint64_t model(NativeHandle entity) const;
     bool in_view(NativeHandle entity) const;
     bool dead(NativeHandle entity) const;
+    bool seated(NativeHandle person) const;
+    float behind_camera() const;
 
     const Game game;
     const vise::Host host;

@@ -290,4 +290,15 @@ bool World::dead(NativeHandle entity) const
     return game.read<bool>(ENTITY::IS_ENTITY_DEAD, entity).value_or(false);
 }
 
+bool World::seated(NativeHandle person) const
+{
+    return game.read<bool>(PED::IS_PED_IN_ANY_VEHICLE, person, false, false, false).value_or(false);
+}
+
+float World::behind_camera() const
+{
+    const auto camera = vise::game::Camera(host).cam_forward();
+    return std::atan2(camera.x, -camera.y);
+}
+
 }

@@ -10,6 +10,7 @@ struct Road {
 };
 
 std::optional<Road> nearest_road(const World& world, Vec3 to);
+std::optional<float> road_distance(const World& world, Vec3 from, float within);
 std::optional<Road> hidden_road(const World& world, Vec3 around, float away, float highest, bool only_behind = false);
 
 }

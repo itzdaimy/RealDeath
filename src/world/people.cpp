@@ -86,7 +86,8 @@ void calm(const World& world, NativeHandle person)
         game.run(PED::SET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH, person, *group);
         game.run(PED::SET_PED_RELATIONSHIP_GROUP_HASH, person, *group);
     }
-    game.run(ENTITY::PLACE_ENTITY_ON_GROUND_PROPERLY, person, false);
+    if (!world.seated(person))
+        game.run(ENTITY::PLACE_ENTITY_ON_GROUND_PROPERLY, person, false);
 }
 
 bool walk_to(const World& world, NativeHandle person, Vec3 place, float pace)

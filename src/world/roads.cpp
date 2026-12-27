@@ -2,6 +2,7 @@
 
 #include <vise_game.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -10,6 +11,8 @@ namespace realdeath {
 using namespace vise::natives;
 
 namespace {
+
+constexpr float pi = std::numbers::pi_v<float>;
 
 std::optional<Road> checked(Vec3 position, float heading)
 {
@@ -39,11 +42,27 @@ std::optional<Road> nearest_road(const World& world, Vec3 to)
     return checked(place.to_vec3(), heading);
 }
 
+std::optional<float> road_distance(const World& world, Vec3 from, float within)
+{
+    constexpr float same_level = 20;
+    std::optional<float> nearest;
+    const auto look = [&](Vec3 place) {
+        const auto road = road_towards(world, place, from);
+        if (!road || std::abs(road->position.z - from.z) > same_level)
+            return;
+        if (const float away = flat_distance(road->position, from); away <= within)
+            nearest = std::min(nearest.value_or(away), away);
+    };
+    look(from);
+    for (int i = 0; i < 8; ++i)
+        look(beside(from, static_cast<float>(i) * pi / 4, 0, within * 0.7f));
+    return nearest;
+}
+
 std::optional<Road> hidden_road(const World& world, Vec3 around, float away, float highest, bool only_behind)
 {
-    constexpr float pi = std::numbers::pi_v<float>, step = pi / 8;
-    const auto camera = vise::game::Camera(world.host).cam_forward();
-    const float behind = std::atan2(camera.x, -camera.y);
+    constexpr float step = pi / 8;
+    const float behind = world.behind_camera();
     const auto search = [&](int first, int last) -> std::optional<Road> {
         std::optional<Road> spare;
         for (const float reach : {away, away * 1.25f, away * 0.8f})

@@ -19,6 +19,7 @@ struct TestStage {
     bool skip_held = false;
     Look look = Look::uniform;
     std::size_t care = 0;
+    std::size_t paint = 0;
 };
 
 struct Knob {
@@ -56,6 +57,9 @@ std::unique_ptr<Trial> down_trial(TestStage& stage);
 std::unique_ptr<Trial> catch_trial(TestStage& stage);
 std::unique_ptr<Trial> medic_trial(TestStage& stage);
 std::unique_ptr<Trial> ambulance_trial(TestStage& stage);
+std::unique_ptr<Trial> who_trial(TestStage& stage);
+std::unique_ptr<Trial> paint_trial(TestStage& stage);
+std::unique_ptr<Trial> helicopter_trial(TestStage& stage);
 std::unique_ptr<Trial> skip_trial(TestStage& stage);
 
 Trials all_trials(TestStage& stage);

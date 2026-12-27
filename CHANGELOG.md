@@ -4,6 +4,17 @@ All notable changes to RealDeath are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
+### Added
+
+- A helicopter with two medics that lands near you when you die more than 100 m from a road.
+- The helicopter takes over when the ambulance takes longer than 40 seconds or drives away from you.
+
+### Fixed
+
+- Dying while something keeps hurting you could give you the normal respawn.
+
 ## [0.2.1] - 2026-12-26
 
 ### Fixed
@@ -22,6 +33,7 @@ The first version.
 - Hold Backspace, B or circle to skip and get the normal respawn at the hospital.
 - The normal respawn on missions, in water, far from a road, or when the ambulance can't get to you.
 
-[Unreleased]: https://github.com/itzdaimy/RealDeath/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/itzdaimy/RealDeath/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/itzdaimy/RealDeath/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/itzdaimy/RealDeath/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/itzdaimy/RealDeath/releases/tag/v0.2.0

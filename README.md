@@ -5,10 +5,10 @@
 <h1 align="center">RealDeath</h1>
 
 <p align="center">
-  When you die in offline GTA VI story mode, an ambulance comes to get you back on your feet.
+  When you die in offline GTA VI story mode, an ambulance or a helicopter comes to get you back on your feet.
 </p>
 
-You no longer wake up at the hospital right away. You stay on the ground, an ambulance drives to you with its siren on, and two medics get out to treat you. Don't feel like waiting? Hold one button and you get the normal respawn.
+You no longer wake up at the hospital right away. You stay on the ground, an ambulance drives to you with its siren on, and two medics get out to treat you. Out in the middle of nowhere, a helicopter lands next to you instead. Don't feel like waiting? Hold one button and you get the normal respawn.
 
 <p align="center">
   <a href="https://github.com/itzdaimy/RealDeath/actions/workflows/ci.yml"><img src="https://github.com/itzdaimy/RealDeath/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
@@ -21,11 +21,16 @@ You no longer wake up at the hospital right away. You stay on the ground, an amb
   <img src="assets/screenshots/medics_here.jpg" alt="Two medics next to you on the ground, with the skip button in the corner" width="840">
 </p>
 
+<p align="center">
+  <img src="assets/screenshots/heli_landed.jpg" alt="A yellow helicopter that just landed, with a medic in the open door" width="840">
+</p>
+
 ## Features
 
 - A real ambulance with a driver and a medic, with lights and siren, that also drives off the road to get to you
-- Shows up on your minimap, so you can see it coming
-- Two medics who walk to you, treat you and drive off again
+- A helicopter with a pilot and two medics when you are far from a road, or when the ambulance takes too long
+- Both show up on your minimap, so you can see them coming
+- Two medics who walk to you, treat you and leave again
 - You get up where you died, with half your health
 - Your stars are cleared, and everyone leaves you alone until you are up
 - Uses the game's own text and button prompt
@@ -38,8 +43,8 @@ You still go to the hospital when:
 - you skip
 - you are on a mission, because the game handles those itself
 - you are in water
-- there is no road anywhere near you
-- the ambulance can't get to you within 90 seconds, is wrecked, or the medics can't reach you
+- there is no road near you and no open, flat ground for a helicopter to land
+- neither the ambulance nor the helicopter can get to you
 
 ## Compatibility
 
@@ -75,6 +80,8 @@ Look for lines that start with `RealDeath:` in `vise.log`.
 | `needs GTA VI build 1.0.2.1` | Your game build is not supported. |
 | `rescue: normal respawn, …` | You got the normal respawn, with the reason. |
 | `ambulance: no closer at …` | The ambulance was stuck, so it was put on a road closer to you or the medics walk the last part. |
+| `helicopter: There's nowhere to land, …` | There is no open, flat ground close to you, so no helicopter can come. |
+| `rescue: the ambulance takes too long, …` | A helicopter took over from the ambulance. |
 | `stopped, …` | Something went wrong and the mod turned itself off. Restart the game. |
 
 Nothing happens when you die? Turn off god mode in other mods, and check that you are not on a mission. Other mods that change what happens when you die can get in the way.

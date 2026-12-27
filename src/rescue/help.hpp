@@ -1,0 +1,28 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+
+namespace realdeath {
+
+struct Paint {
+    std::string_view name;
+    std::string_view model;
+    std::uint32_t preset;
+};
+
+class Help {
+public:
+    virtual ~Help() = default;
+
+    virtual void update(std::uint64_t now) = 0;
+    virtual void dismiss() = 0;
+    virtual std::string_view name() const = 0;
+    virtual bool here() const = 0;
+    virtual bool treated() const = 0;
+    virtual bool over() const = 0;
+    virtual std::string describe() const = 0;
+};
+
+}

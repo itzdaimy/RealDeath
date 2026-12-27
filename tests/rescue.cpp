@@ -2,6 +2,7 @@
 
 #include <vise_builtins.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -36,10 +37,16 @@ struct FakeGame {
     int outfits = 0;
     bool invincible = false;
     bool ragdoll = false;
+    bool burning = false;
+    int missed_revives = 0;
     bool siren = false;
     bool roads = true;
     std::optional<Vec3> only_road;
+    bool field = false;
+    bool hovers = false;
+    std::optional<Vec3> hit;
     bool jammed = false;
+    bool strays = false;
     bool movable = true;
     bool lanes_lead_away = false;
     bool mission = false;
@@ -186,9 +193,36 @@ vise_status_t VISE_CALL invoke(void*, std::uint64_t native, vise_native_ctx_v1* 
                 return handle(id);
         return handle(0);
     case TASK::TASK_VEHICLE_DRIVE_TO_COORD:
-        fake.things[args[3]].goal = vector(args + 4);
+        fake.things[args[3]].goal = fake.strays ? Vec3{4000, 0, 0} : vector(args + 4);
         fake.things[args[3]].pace = fake.jammed ? 0.f : 26.f;
         return VISE_OK;
+    case TASK::TASK_HELI_MISSION: {
+        auto goal = vector(args + 8);
+        if (fake.hovers && args[10] == 18)
+            goal.z += 15;
+        fake.things[args[3]].goal = goal;
+        fake.things[args[3]].pace = 30;
+        return VISE_OK;
+    }
+    case ENTITY::SET_ENTITY_VELOCITY: {
+        const auto speed = vector(args + 2);
+        auto& place = thing().place;
+        place = {place.x + speed.x * 0.05f, place.y + speed.y * 0.05f, std::max(0.f, place.z + speed.z * 0.05f)};
+        return VISE_OK;
+    }
+    case ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND: return number(thing().place.z + 1);
+    case SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE: {
+        const auto from = vector(args), to = vector(args + 2);
+        fake.hit = from.z > 0 && to.z < 0 ? std::optional(Vec3{from.x, from.y, 0}) : std::nullopt;
+        return answer(fake.field);
+    }
+    case SHAPETEST::GET_SHAPE_TEST_RESULT: {
+        const std::int32_t hit = fake.hit.has_value();
+        std::memcpy(reinterpret_cast<void*>(args[1]), &hit, sizeof(hit));
+        if (fake.hit)
+            std::memcpy(reinterpret_cast<void*>(args[2]), &*fake.hit, sizeof(Vec3));
+        return answer(2);
+    }
     case TASK::TASK_VEHICLE_DRIVE_WANDER:
         fake.things[args[3]].goal = Vec3{4000, 0, 0};
         fake.things[args[3]].pace = 14;
@@ -225,7 +259,12 @@ vise_status_t VISE_CALL invoke(void*, std::uint64_t native, vise_native_ctx_v1* 
     case PLAYER::GET_PLAYER_WANTED_LEVEL: return answer(static_cast<std::uint64_t>(fake.stars));
     case PLAYER::CLEAR_PLAYER_WANTED_LEVEL: fake.stars = 0; return VISE_OK;
     case PLAYER::SET_EVERYONE_IGNORE_PLAYER: fake.ignored = args[2] != 0; return VISE_OK;
-    case PED::RESURRECT_PED: fake.health = 200; return VISE_OK;
+    case PED::RESURRECT_PED:
+        if (fake.missed_revives > 0)
+            --fake.missed_revives;
+        else
+            fake.health = 200;
+        return VISE_OK;
     case PED::IS_PED_RAGDOLL: return answer(args[1] == 1 && fake.ragdoll);
     case PED::_REQUEST_RAGDOLL_FOR_PED: fake.ragdoll = true; return answer(1);
     case PED::SET_PED_CAN_RAGDOLL: fake.ragdoll = fake.ragdoll && args[2]; return VISE_OK;
@@ -242,7 +281,7 @@ void move(float time)
         }
         if (!body.goal)
             continue;
-        const float left = flat_distance(body.place, *body.goal), step = body.pace * time;
+        const float left = distance(body.place, *body.goal), step = body.pace * time;
         if (left <= step) {
             body.place = *body.goal;
             body.goal.reset();
@@ -250,6 +289,7 @@ void move(float time)
         }
         body.place.x += (body.goal->x - body.place.x) * step / left;
         body.place.y += (body.goal->y - body.place.y) * step / left;
+        body.place.z += (body.goal->z - body.place.z) * step / left;
     }
 }
 
@@ -272,6 +312,8 @@ int main()
     Down down;
     const auto wait = [&](std::uint64_t time, auto&& each) {
         for (const auto end = now + time; now < end; now += 50) {
+            if (fake.burning && !fake.invincible)
+                fake.health = 0;
             death.update(world, now);
             down.update(world, now);
             each();
@@ -377,6 +419,25 @@ int main()
     play(15'000);
     expect(rescue.phase() == Rescue::Step::ready && fake.health == 200 && clean(), "after skipping the game respawns you");
 
+    fake.burning = true;
+    die(world, false);
+    play(3'000);
+    expect(rescue.phase() == Rescue::Step::down, "you stay alive when something keeps hurting you");
+    fake.burning = false;
+    play(100'000);
+    expect(rescue.phase() == Rescue::Step::ready && clean(), "and get up after that");
+
+    fake.missed_revives = 3;
+    die(world, false);
+    play(4'000);
+    expect(rescue.phase() == Rescue::Step::down, "reviving is tried again");
+    play(100'000);
+    fake.missed_revives = 1'000;
+    die(world, false);
+    play(15'000);
+    expect(!fake.invincible && fake.health == 200 && clean(), "giving up on reviving leaves nothing behind");
+    fake.missed_revives = 0;
+
     fake.jammed = true;
     die(world, false);
     play(70'000);
@@ -390,6 +451,23 @@ int main()
     expect(fake.health == 0, "after 90 seconds you get the normal respawn");
     play(15'000);
     expect(clean(), "a stuck ambulance leaves nothing behind");
+
+    fake.field = true;
+    for (const bool strays : {false, true}) {
+        fake.strays = strays;
+        fake.jammed = !strays;
+        die(world, false);
+        int seen_after = 0;
+        for (int i = 1; i <= 160; ++i) {
+            play(1'000);
+            if (!seen_after && fake.objective.starts_with("A helicopter"))
+                seen_after = i;
+        }
+        expect(strays ? seen_after > 0 && seen_after < 30 : seen_after >= 40 && seen_after < 45, "a helicopter takes over from an ambulance that takes long");
+        expect(rescue.phase() == Rescue::Step::ready && fake.health == 100 && clean(), "and gets you up, with both of them gone");
+    }
+    fake.strays = false;
+    fake.field = false;
     fake.jammed = false;
     fake.movable = true;
 
@@ -397,6 +475,19 @@ int main()
     die(world, false);
     play(110'000);
     expect(rescue.phase() == Rescue::Step::ready && fake.health == 100 && clean(), "an ambulance also comes when the road is far away");
+
+    fake.only_road = Vec3{500, 0, 0};
+    fake.field = true;
+    for (const bool hovers : {false, true}) {
+        fake.hovers = hovers;
+        die(world, false);
+        play(3'000);
+        const auto inside = std::ranges::count_if(fake.things, [](const auto& thing) { return thing.second.car != 0; });
+        expect(fake.objective.starts_with("A helicopter") && fake.things.size() == 5 && inside == 3, "far from a road a helicopter with a crew comes");
+        play(120'000);
+        expect(rescue.phase() == Rescue::Step::ready && fake.health == 100 && clean(), "the helicopter lands and its medics get you up");
+    }
+    fake.field = false;
     fake.only_road.reset();
 
     fake.mission = true;

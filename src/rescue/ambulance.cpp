@@ -19,8 +19,9 @@ constexpr float near_patient = 45;
 constexpr float stopping_distance = 22;
 constexpr float same_height = 12, any_height = 60;
 constexpr float hop_distance = 50;
+constexpr float wrong_way = 50;
 constexpr float walking_distance = 65, longest_walk = 200;
-constexpr std::uint64_t longest_wait = 90'000;
+constexpr std::uint64_t longest_wait = 90'000, long_wait = 40'000;
 constexpr std::uint64_t patience = 5'000;
 constexpr float side_by_side = 0.9f;
 constexpr int driver_seat = -1, medic_seat = 0;
@@ -104,7 +105,7 @@ void Ambulance::set_off(std::uint64_t now)
     head_for_patient();
     world.log("ambulance: on its way after " + seconds(now - since) + " of getting in");
     enter(Step::driving, now);
-    closest = left();
+    closest = started_at = left();
     closer_since = now;
 }
 
@@ -198,6 +199,17 @@ void Ambulance::ask_again(float away)
         world.log("ambulance: no closer at " + fixed(away, 0) + " m, asked again");
     }
     head_for_patient();
+}
+
+bool Ambulance::taking_long(std::uint64_t now) const
+{
+    return at == Step::driving && !stopping && left() > near_patient && (left() > started_at + wrong_way || now - called > long_wait);
+}
+
+void Ambulance::call_off(std::uint64_t now)
+{
+    if (at == Step::driving)
+        leave(now);
 }
 
 void Ambulance::leave(std::uint64_t now)
