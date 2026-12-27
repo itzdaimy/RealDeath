@@ -1,0 +1,247 @@
+#include "game/heat.hpp"
+
+#include <windows.h>
+#include <psapi.h>
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <new>
+
+namespace realdeath {
+
+namespace {
+
+struct alignas(16) PoliceRecord {
+    std::uint64_t header;
+    std::byte description[0xb8];
+    std::uint32_t capacity, used;
+    std::uint64_t descriptor;
+    LONG64 tier_and_marker;
+    std::byte reserved[8];
+};
+
+static_assert(offsetof(PoliceRecord, tier_and_marker) == 0xd0);
+static_assert(sizeof(PoliceRecord) == 0xe0);
+constexpr std::uint32_t heat_marker = 0x6B1418B5;
+
+bool heat_tier(std::uint64_t pair) noexcept
+{
+    if (pair >> 32 != heat_marker)
+        return false;
+    switch (static_cast<std::uint32_t>(pair)) {
+    case 0xDCE6E966:
+    case 0xB846A9F9:
+    case 0x79899614:
+    case 0x622EEB4E:
+    case 0x5D81EFFB:
+    case 0x9326A70C:
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool valid(const volatile PoliceRecord& record, std::uint64_t pair) noexcept
+{
+    const auto header = record.header;
+    const auto copies = static_cast<std::uint32_t>(header);
+    return heat_tier(pair) && header >> 32 == 1 && copies && copies <= 255 &&
+           record.used && record.used <= record.capacity && record.capacity <= 255;
+}
+
+bool writable(DWORD protection) noexcept
+{
+    return protection == PAGE_READWRITE || protection == PAGE_EXECUTE_READWRITE;
+}
+
+bool writable(const MEMORY_BASIC_INFORMATION& region) noexcept
+{
+    return region.State == MEM_COMMIT && region.Type == MEM_PRIVATE && writable(region.Protect);
+}
+
+bool clear_record(std::uintptr_t address, std::uint64_t header, std::uint64_t descriptor, std::uint64_t tier) noexcept
+{
+    MEMORY_BASIC_INFORMATION region{};
+    if (!VirtualQuery(reinterpret_cast<void*>(address), &region, sizeof(region)) || !writable(region) ||
+        address + sizeof(PoliceRecord) > reinterpret_cast<std::uintptr_t>(region.BaseAddress) + region.RegionSize)
+        return false;
+
+    __try {
+        auto& record = *reinterpret_cast<volatile PoliceRecord*>(address);
+        if (!valid(record, tier) || record.header != header || record.descriptor != descriptor)
+            return false;
+        const auto cleared = static_cast<LONG64>(heat_marker) << 32;
+        const auto expected = static_cast<LONG64>(tier);
+        return InterlockedCompareExchange64(&record.tier_and_marker, cleared, expected) == expected;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+}
+
+bool heat_known(vise::Host host) noexcept
+{
+    constexpr std::uint32_t built = 0x6AF783D4;
+    constexpr std::uint64_t size = 184995840;
+    vise_target_image_info_v1 image{};
+    return host.target_image(&image) == VISE_OK && image.coff_timestamp == built && image.image_size == size;
+}
+
+void HeatRecords::inspect(std::uintptr_t begin, std::uintptr_t end) noexcept
+{
+    __try {
+        for (auto address = begin; address + sizeof(PoliceRecord) <= end; address += 16) {
+            const auto& record = *reinterpret_cast<const volatile PoliceRecord*>(address);
+            const auto pair = static_cast<std::uint64_t>(record.tier_and_marker);
+            if (!heat_tier(pair))
+                continue;
+            if (!valid(record, pair))
+                continue;
+            if (count == matches.size()) {
+                overflow = true;
+                return;
+            }
+            matches[count++] = {address, record.header, record.descriptor, pair};
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return;
+    }
+}
+
+int HeatRecords::clear() noexcept
+{
+    if (overflow)
+        return -1;
+    int changed = 0;
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto& match = matches[i];
+        if (clear_record(match.address, match.header, match.descriptor, match.tier))
+            ++changed;
+    }
+    return changed == static_cast<int>(count) ? changed : -1;
+}
+
+struct HeatSearch::Worker {
+    HeatRecords records;
+    std::uintptr_t cursor = 0x10000;
+    std::uintptr_t region_end = 0;
+    bool failed = false;
+    std::atomic<bool> cancelled = false;
+    std::atomic<bool> finished = true;
+    PTP_WORK work = CreateThreadpoolWork(run, this, nullptr);
+
+    ~Worker()
+    {
+        if (work) {
+            cancelled = true;
+            WaitForThreadpoolWorkCallbacks(work, TRUE);
+            CloseThreadpoolWork(work);
+        }
+    }
+
+    static void CALLBACK run(PTP_CALLBACK_INSTANCE, void* context, PTP_WORK) noexcept
+    {
+        auto& job = *static_cast<Worker*>(context);
+        while (!job.cancelled && !job.advance())
+            SwitchToThread();
+        job.finished.store(true, std::memory_order_release);
+    }
+
+    bool advance() noexcept;
+};
+
+HeatSearch::HeatSearch() noexcept = default;
+HeatSearch::~HeatSearch() = default;
+
+bool HeatSearch::start() noexcept
+{
+    if (!worker)
+        worker.reset(new (std::nothrow) Worker);
+    if (!worker || !worker->work || active || !worker->finished.load(std::memory_order_acquire))
+        return false;
+
+    worker->records = {};
+    worker->failed = false;
+    worker->cursor = 0x10000;
+    worker->region_end = 0;
+    worker->cancelled = false;
+    worker->finished = false;
+    active = true;
+    SubmitThreadpoolWork(worker->work);
+    return true;
+}
+
+void HeatSearch::cancel() noexcept
+{
+    if (active)
+        worker->cancelled = true;
+    active = false;
+}
+
+bool HeatSearch::busy() const noexcept
+{
+    return worker && !worker->finished.load(std::memory_order_acquire);
+}
+
+int HeatSearch::clear() noexcept
+{
+    if (!active || busy() || worker->failed)
+        return -1;
+    return worker->records.clear();
+}
+
+bool HeatSearch::Worker::advance() noexcept
+{
+    using namespace std::chrono;
+    constexpr std::uintptr_t limit = 0x200000000;
+    constexpr std::size_t page = 4096;
+    constexpr std::size_t chunk = 256 * 1024;
+    const auto deadline = steady_clock::now() + microseconds(750);
+    for (int slice = 0; slice < 64 && cursor < limit; ++slice) {
+        if (cursor >= region_end) {
+            MEMORY_BASIC_INFORMATION region{};
+            if (!VirtualQuery(reinterpret_cast<void*>(cursor), &region, sizeof(region))) {
+                failed = true;
+                return true;
+            }
+            region_end = std::min(limit, reinterpret_cast<std::uintptr_t>(region.BaseAddress) + region.RegionSize);
+            if (region_end <= cursor) {
+                failed = true;
+                return true;
+            }
+            if (!writable(region))
+                cursor = region_end;
+        }
+        if (cursor < region_end) {
+            const auto stop = std::min(region_end, cursor + chunk);
+            PSAPI_WORKING_SET_EX_INFORMATION pages[chunk / page + 1]{};
+            const auto size = (stop - cursor) / page + (stop < region_end);
+            for (std::size_t i = 0; i < size; ++i)
+                pages[i].VirtualAddress = reinterpret_cast<void*>(cursor + i * page);
+            if (!QueryWorkingSetEx(GetCurrentProcess(), pages, static_cast<DWORD>(size * sizeof(*pages)))) {
+                failed = true;
+                return true;
+            }
+            auto start = cursor;
+            for (std::size_t i = 0; i < size; ++i) {
+                if (!pages[i].VirtualAttributes.Valid || !writable(pages[i].VirtualAttributes.Win32Protection)) {
+                    const auto boundary = cursor + i * page;
+                    if (start < boundary)
+                        records.inspect(start, boundary);
+                    start = boundary + page;
+                }
+            }
+            const auto overlap = stop < region_end ? sizeof(PoliceRecord) - 16 : 0;
+            if (start < stop)
+                records.inspect(start, stop + overlap);
+            cursor = stop;
+        }
+        if (cancelled || steady_clock::now() >= deadline)
+            break;
+    }
+    return cursor >= limit;
+}
+
+}

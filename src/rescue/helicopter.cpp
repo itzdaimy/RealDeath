@@ -23,7 +23,7 @@ constexpr float side_by_side = 0.9f;
 constexpr std::uint64_t longest_wait = 90'000;
 constexpr std::uint64_t patience = 10'000;
 constexpr std::uint64_t settle_time = 1'200;
-constexpr int pilot_seat = -1;
+constexpr int pilot_seat = -1, front_seat = 0;
 
 }
 
@@ -89,13 +89,17 @@ void Helicopter::bring_crew(std::uint64_t now)
     const auto car = world.entity(id);
     const float facing = heading_to(start, spot);
     world.game.run(VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH, car, order.paint.preset);
-    const int seats = world.game.read<std::int32_t>(VEHICLE::GET_VEHICLE_MODEL_NUMBER_OF_SEATS, world.model(car)).value_or(4);
-    const int first = seats > 3 ? 1 : 0;
+    const int first = medic_seat();
     if (pilot.call(male_medic, order.look, beside(start, facing, -4, 2), facing, now, {car, pilot_seat}) &&
         medic.call(male_medic, order.look, beside(start, facing, -4, -2), facing, now, {car, first}) &&
         helper.call(female_medic, order.look, beside(start, facing, 4, -2), facing, now, {car, first + 1}))
         return enter(Step::boarding, now);
     fail("No crew for the helicopter");
+}
+
+int Helicopter::medic_seat() const
+{
+    return world.seats(world.entity(id)) > 3 ? 1 : 0;
 }
 
 void Helicopter::set_off(std::uint64_t now)
@@ -194,6 +198,22 @@ void Helicopter::touch_down(Vec3 place, float up, std::uint64_t now)
     medic.help(patient, cares[0], side_by_side, now);
     helper.help(patient, cares[1], -side_by_side, now);
     enter(Step::helping, now);
+}
+
+bool Helicopter::take_along(NativeHandle passenger, int seat, std::uint64_t now)
+{
+    const auto car = world.entity(id);
+    if ((at != Step::helping && at != Step::leaving) || !car.valid())
+        return false;
+    const int seats = world.seats(car), first = medic_seat();
+    world.log("helicopter: " + std::to_string(seats) + " seats");
+    if (first == front_seat || seat <= front_seat || seat > seats - 2)
+        return false;
+    medic.board(seat == first ? front_seat : first, now);
+    helper.board(seat == first + 1 ? front_seat : first + 1, now);
+    world.game.run(PED::SET_PED_INTO_VEHICLE, passenger, car, seat);
+    leave(now);
+    return true;
 }
 
 void Helicopter::leave(std::uint64_t now)

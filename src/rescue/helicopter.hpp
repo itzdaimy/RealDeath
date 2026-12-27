@@ -10,35 +10,16 @@ namespace realdeath {
 
 inline constexpr float remote_from_road = 100;
 
-inline constexpr std::array<Paint, 28> helicopter_paints{{
+inline constexpr std::array<Paint, 9> helicopter_paints{{
+    {"Swift 5", "swift", 0x158960E7},
+    {"Swift 1", "swift", 0x779C2DD0},
+    {"Swift 2", "swift", 0x90C2BD62},
+    {"Swift 3", "swift", 0x1AA57D77},
+    {"Swift 4", "swift", 0x4F190A77},
+    {"Swift 6", "swift", 0x718CAB64},
+    {"Swift 7", "swift", 0x2DE7B0D9},
+    {"Swift 8", "swift", 0x80CB55BA},
     {"Police Maverick 1", "polmav", 0xEEC56AEB},
-    {"Police Maverick 2", "polmav", 0x78E2871E},
-    {"Police Maverick 3", "polmav", 0xFE2FBD2C},
-    {"Police Maverick 4", "polmav", 0x6C9538C4},
-    {"Police Maverick 5", "polmav", 0x3F2F2C27},
-    {"Police Maverick 6", "polmav", 0x1C273A58},
-    {"Police Maverick 7", "polmav", 0x54AE2B65},
-    {"Police Maverick 8", "polmav", 0x22DBC7C1},
-    {"Police Maverick 9", "polmav", 0x91367D67},
-    {"Police Maverick 10", "polmav", 0x5582EBC7},
-    {"Maverick 1", "maverick", 0xDBFA34A4},
-    {"Maverick 2", "maverick", 0xE2BC5C92},
-    {"Maverick 3", "maverick", 0x3D04423B},
-    {"Maverick 4", "maverick", 0x780CCCC7},
-    {"Maverick 5", "maverick", 0xC52F117E},
-    {"Maverick 6", "maverick", 0x367E741B},
-    {"Maverick 7", "maverick", 0xB33C7770},
-    {"Maverick 8", "maverick", 0xC058A3CD},
-    {"Maverick 9", "maverick", 0xA4C506C1},
-    {"Maverick 10", "maverick", 0x4A6A1805},
-    {"Maverick 11", "maverick", 0xEF0DC26A},
-    {"Maverick 12", "maverick", 0x5B1F70EE},
-    {"Maverick 13", "maverick", 0x9A9B2129},
-    {"Maverick 14", "maverick", 0x19B0B415},
-    {"Maverick 15", "maverick", 0xCA6E6A67},
-    {"Maverick 16", "maverick", 0x16CEFE2E},
-    {"Maverick 17", "maverick", 0x01472AA2},
-    {"Maverick 18", "maverick", 0x3FA2A479},
 }};
 
 enum class Landing : std::uint8_t { by_pilot, by_mod };
@@ -61,6 +42,7 @@ public:
     bool call(NativeHandle patient, const Order& order, std::uint64_t now);
     void update(std::uint64_t now) override;
     void dismiss() override;
+    bool take_along(NativeHandle passenger, int seat, std::uint64_t now) override;
 
     Step step() const { return at; }
     bool took_off() const { return flew; }
@@ -83,6 +65,7 @@ private:
     void touch_down(Vec3 place, float height, std::uint64_t now);
     void leave(std::uint64_t now);
     float height() const;
+    int medic_seat() const;
 
     World& world;
     World::Id id = 0;

@@ -4,7 +4,7 @@
 2. Download the .zip and extract it.
 3. Close the game and copy `RealDeath.asi` into your VISE `plugins` folder.
 
-There is nothing to set up.
+There is nothing to set up. Would you rather get up where you died than in the hospital? Start the game once and set `hospital=0` in `plugins/RealDeath.ini`.
 
 ## Controls
 
@@ -18,7 +18,7 @@ Close the game and replace `plugins/RealDeath.asi`.
 
 ## Remove
 
-Close the game and delete `plugins/RealDeath.asi`.
+Close the game and delete `plugins/RealDeath.asi` and `plugins/RealDeath.ini`.
 
 ## Not working?
 

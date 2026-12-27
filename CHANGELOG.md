@@ -4,6 +4,24 @@ All notable changes to RealDeath are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+### Added
+
+- The ambulance or helicopter takes you along. After a short ride in first person you wake up at the nearest of seven hospitals, in a bed in Vice City Hospital or in front of the entrance of the others.
+- `RealDeath.ini` in the `plugins` folder. Set `hospital=0` to get up where you died, like before.
+- Everyone leaves you alone for 20 seconds after you wake up in the hospital.
+
+### Changed
+
+- The helicopter is now a Buckingham Swift in the colors of Vice City Hospital.
+- People who are fighting you walk away when you go down.
+
+### Fixed
+
+- The police kept looking for you when you died with stars.
+- Waiting times ran on while the game was paused.
+
 ## [0.3.0] - 2026-12-27
 
 ### Added
@@ -33,7 +51,8 @@ The first version.
 - Hold Backspace, B or circle to skip and get the normal respawn at the hospital.
 - The normal respawn on missions, in water, far from a road, or when the ambulance can't get to you.
 
-[Unreleased]: https://github.com/itzdaimy/RealDeath/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/itzdaimy/RealDeath/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/itzdaimy/RealDeath/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/itzdaimy/RealDeath/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/itzdaimy/RealDeath/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/itzdaimy/RealDeath/releases/tag/v0.2.0

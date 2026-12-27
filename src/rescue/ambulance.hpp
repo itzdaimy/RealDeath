@@ -36,6 +36,7 @@ public:
     bool call(NativeHandle patient, const Order& order, std::uint64_t now);
     void update(std::uint64_t now) override;
     void dismiss() override;
+    bool take_along(NativeHandle passenger, int seat, std::uint64_t now) override;
     void call_off(std::uint64_t now);
 
     Step step() const { return at; }
@@ -79,6 +80,7 @@ private:
     bool stopping = false;
     bool asked = false;
     bool painted = false;
+    bool carrying = false;
     std::string why;
 };
 

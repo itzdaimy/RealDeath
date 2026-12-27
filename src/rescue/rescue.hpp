@@ -1,10 +1,14 @@
 #pragma once
 
+#include "game/settings.hpp"
+#include "rescue/admission.hpp"
 #include "rescue/ambulance.hpp"
 #include "rescue/death.hpp"
 #include "rescue/down.hpp"
 #include "rescue/helicopter.hpp"
+#include "rescue/ride.hpp"
 #include "rescue/skip.hpp"
+#include "rescue/truce.hpp"
 #include "world/objective.hpp"
 #include "world/prompt.hpp"
 
@@ -12,15 +16,18 @@ namespace realdeath {
 
 class Rescue {
 public:
-    enum class Step : std::uint8_t { ready, reviving, down, rising, dying, left_alone };
+    enum class Step : std::uint8_t { ready, reviving, down, rising, riding, waking, dying, left_alone };
 
-    Rescue(World& world, const Death& death) : world(world), death(death), ambulance(world), helicopter(world) {}
+    Rescue(World& world, const Death& death, const Settings& settings)
+        : world(world), death(death), settings(settings), ambulance(world), helicopter(world)
+    {
+    }
 
     void update(bool skip_held, std::uint64_t now);
     void stop();
 
     Step phase() const { return at; }
-    bool can_skip() const { return at == Step::down; }
+    bool can_skip() const { return at == Step::down || at == Step::riding; }
 
 private:
     void enter(Step next, std::uint64_t now);
@@ -31,8 +38,9 @@ private:
     void bring_back(std::uint64_t now);
     void lie_down(std::uint64_t now);
     void wait_for_help(bool skip_held, std::uint64_t now);
+    void ride_along(bool skip_held, std::uint64_t now);
+    void wake_up(std::uint64_t now);
     void give_up(const std::string& reason, std::uint64_t now);
-    void leave_alone(bool on);
     void step(bool skip_held, std::uint64_t now);
     void talk(bool skip_held, std::uint64_t now);
     void tell(std::string words, std::uint64_t now);
@@ -40,11 +48,17 @@ private:
 
     World& world;
     const Death& death;
+    const Settings& settings;
     Ambulance ambulance;
     Helicopter helicopter;
     Help* help = &ambulance;
     Down body;
+    Fade fade{world};
+    Ride ride{world, fade};
+    Admission admission{world, fade};
+    Spot fallen;
     Skip skip;
+    Truce truce{world};
     Objective objective;
     HoldPrompt prompt;
     Step at = Step::left_alone;
@@ -55,7 +69,6 @@ private:
     bool forced = false;
     bool had_ambulance = false;
     bool had_helicopter = false;
-    NativeHandle protected_one;
 };
 
 }

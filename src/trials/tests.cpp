@@ -7,7 +7,7 @@
 namespace realdeath {
 
 Tests::Tests(World& world, Death& death, const std::string& version)
-    : world(world), stage{world, death}, bench(stage, death, data_folder() / L"tests.txt", version), menu(bench, version)
+    : world(world), stage{world, death, Spots(data_folder() / L"spots.txt")}, bench(stage, death, data_folder() / L"tests.txt", version), menu(bench, version)
 {
     drawing = world.host.register_hud(Panel::draw, &panel, &hud) == VISE_OK;
     world.log(drawing ? "test build, F6 opens the tests" : "test build, but the test menu can't draw on the screen");

@@ -295,6 +295,11 @@ bool World::seated(NativeHandle person) const
     return game.read<bool>(PED::IS_PED_IN_ANY_VEHICLE, person, false, false, false).value_or(false);
 }
 
+int World::seats(NativeHandle car) const
+{
+    return game.read<std::int32_t>(VEHICLE::GET_VEHICLE_MODEL_NUMBER_OF_SEATS, model(car)).value_or(4);
+}
+
 float World::behind_camera() const
 {
     const auto camera = vise::game::Camera(host).cam_forward();

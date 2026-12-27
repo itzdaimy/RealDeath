@@ -110,7 +110,7 @@ public:
         case Phase::down: return "Look if you stay on the ground, alive";
         case Phase::up: return "Walk around. If you're still here after 10 seconds, press F6: it looks right";
         case Phase::nothing: return "This way did nothing. Press F6 and try the next one";
-        case Phase::too_late: return "The game took you to the hospital. Press F6: it looks wrong";
+        case Phase::too_late: return "The game respawned you. Press F6: it looks wrong";
         }
         return {};
     }

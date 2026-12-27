@@ -1,5 +1,7 @@
 #pragma once
 
+#include "world/world.hpp"
+
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -18,6 +20,7 @@ public:
 
     virtual void update(std::uint64_t now) = 0;
     virtual void dismiss() = 0;
+    virtual bool take_along(NativeHandle passenger, int seat, std::uint64_t now) = 0;
     virtual std::string_view name() const = 0;
     virtual bool here() const = 0;
     virtual bool treated() const = 0;

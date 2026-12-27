@@ -42,6 +42,7 @@ public:
     bool in_view(NativeHandle entity) const;
     bool dead(NativeHandle entity) const;
     bool seated(NativeHandle person) const;
+    int seats(NativeHandle car) const;
     float behind_camera() const;
 
     const Game game;

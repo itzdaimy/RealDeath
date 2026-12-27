@@ -14,7 +14,7 @@ namespace {
 
 constexpr std::uint32_t oncoming_traffic = 0x200;
 constexpr std::uint32_t rushing = 786468 | oncoming_traffic, calmly = 786603;
-constexpr float rush_speed = 26, near_speed = 9, calm_speed = 14;
+constexpr float rush_speed = 26, near_speed = 9, calm_speed = 14, ride_speed = 20;
 constexpr float near_patient = 45;
 constexpr float stopping_distance = 22;
 constexpr float same_height = 12, any_height = 60;
@@ -212,14 +212,33 @@ void Ambulance::call_off(std::uint64_t now)
         leave(now);
 }
 
+bool Ambulance::take_along(NativeHandle passenger, int seat, std::uint64_t now)
+{
+    const auto car = world.entity(id);
+    if ((at != Step::helping && at != Step::leaving) || !car.valid())
+        return false;
+    const int seats = world.seats(car);
+    world.log("ambulance: " + std::to_string(seats) + " seats");
+    if (seat <= medic_seat || seat > seats - 2)
+        return false;
+    driver.board(driver_seat, now);
+    medic.board(medic_seat, now);
+    world.game.run(PED::SET_PED_INTO_VEHICLE, passenger, car, seat);
+    carrying = true;
+    leave(now);
+    return true;
+}
+
 void Ambulance::leave(std::uint64_t now)
 {
     const auto car = world.entity(id);
     const auto& game = world.game;
-    siren(false);
+    siren(carrying);
+    if (carrying)
+        game.run(VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS, car, false);
     mark.hide(world);
-    game.run(TASK::TASK_VEHICLE_DRIVE_WANDER, driver.body(), car, calm_speed, calmly, true);
-    world.log("ambulance: drives off");
+    game.run(TASK::TASK_VEHICLE_DRIVE_WANDER, driver.body(), car, carrying ? ride_speed : calm_speed, carrying ? rushing : calmly, true);
+    world.log(std::string("ambulance: drives off") + (carrying ? " with you" : ""));
     enter(Step::leaving, now);
 }
 
@@ -277,7 +296,7 @@ void Ambulance::dismiss()
     driver.dismiss();
     world.remove(id);
     id = 0;
-    painted = false;
+    painted = carrying = false;
     at = Step::away;
 }
 

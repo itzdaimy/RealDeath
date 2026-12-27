@@ -1,4 +1,12 @@
+#include "game/files.hpp"
+#include "game/heat.hpp"
+#include "game/settings.hpp"
+#include "rescue/admission.hpp"
+#include "rescue/hospitals.hpp"
 #include "rescue/rescue.hpp"
+#include "rescue/ride.hpp"
+
+#include <process.h>
 
 #include <vise_builtins.hpp>
 
@@ -9,6 +17,7 @@
 #include <cstring>
 #include <map>
 #include <string>
+#include <utility>
 
 using namespace realdeath;
 using namespace vise::natives;
@@ -27,6 +36,8 @@ struct Body {
     int seat = 0;
     bool person = true;
 };
+
+constexpr std::uint64_t gunman = 50;
 
 struct FakeGame {
     std::map<std::uint64_t, Body> things{{1, {}}};
@@ -54,6 +65,16 @@ struct FakeGame {
     int stars = 0;
     int marks = 0;
     int walks = 0;
+    int seats = 4;
+    bool black = false;
+    bool frozen = false;
+    bool room_ready = true;
+    int pinned = 0;
+    bool has_view = true;
+    bool first_person = false;
+    int cameras = 0;
+    float pitch = 1;
+    bool enemy = false;
     std::string objective;
 } fake;
 
@@ -61,6 +82,11 @@ std::optional<Vec3> road_within(float reach, Vec3 from)
 {
     const auto road = fake.only_road.value_or(from);
     return fake.roads && flat_distance(road, from) <= reach ? std::optional(road) : std::nullopt;
+}
+
+std::filesystem::path own_file()
+{
+    return std::filesystem::temp_directory_path() / ("RealDeath-check-" + std::to_string(_getpid()) + ".ini");
 }
 
 void expect(bool good, const char* what)
@@ -187,6 +213,28 @@ vise_status_t VISE_CALL invoke(void*, std::uint64_t native, vise_native_ctx_v1* 
         thing().car = 0;
         return VISE_OK;
     case PED::IS_PED_IN_ANY_VEHICLE: return answer(thing().car != 0);
+    case PED::GET_VEHICLE_PED_IS_USING: return handle(thing().car);
+    case TASK::CLEAR_PED_TASKS_IMMEDIATELY: thing().car = 0; return VISE_OK;
+    case VEHICLE::GET_VEHICLE_MODEL_NUMBER_OF_SEATS: return answer(static_cast<std::uint64_t>(fake.seats));
+    case ENTITY::FREEZE_ENTITY_POSITION:
+        if (args[1] == 1)
+            fake.frozen = args[2] != 0;
+        return VISE_OK;
+    case CAMERA::_INITIATE_SCREEN_FADE_OUT: fake.black = true; return VISE_OK;
+    case CAMERA::_REVOKE_SCREEN_FADE_OUT: fake.black = false; return VISE_OK;
+    case CAMERA::IS_SCREEN_FADED_OUT: return answer(fake.black);
+    case CAMERA::_SET_VIEW_MODE_FIRST_PERSON: fake.first_person = args[0] != 0; return VISE_OK;
+    case CAMERA::_CAM_SET_GAMEPLAY_HEADING_AND_PITCH: std::memcpy(&fake.pitch, args + 1, sizeof(fake.pitch)); return VISE_OK;
+    case CAMERA::_IS_IN_FULL_FIRST_PERSON_MODE: return answer(fake.first_person);
+    case CAMERA::CREATE_CAMERA_WITH_PARAMS: ++fake.cameras; return answer(3);
+    case CAMERA::DOES_CAM_EXIST: return answer(fake.cameras > 0);
+    case CAMERA::DESTROY_CAM: --fake.cameras; return VISE_OK;
+    case ENTITY::HAS_COLLISION_LOADED_AROUND_POSITION:
+    case INTERIOR::IS_VALID_INTERIOR: return answer(1);
+    case INTERIOR::GET_INTERIOR_AT_COORDS: return answer(7);
+    case INTERIOR::IS_INTERIOR_READY: return answer(fake.room_ready);
+    case INTERIOR::PIN_INTERIOR_IN_MEMORY: ++fake.pinned; return VISE_OK;
+    case INTERIOR::UNPIN_INTERIOR: --fake.pinned; return VISE_OK;
     case VEHICLE::GET_PED_IN_VEHICLE_SEAT:
         for (const auto& [id, body] : fake.things)
             if (body.car == args[1] && body.seat == static_cast<int>(args[2]))
@@ -251,6 +299,12 @@ vise_status_t VISE_CALL invoke(void*, std::uint64_t native, vise_native_ctx_v1* 
     case ENTITY::GET_ENTITY_HEALTH: return answer(static_cast<std::uint64_t>(fake.health));
     case PED::GET_PED_MAX_HEALTH: return answer(200);
     case ENTITY::IS_ENTITY_DEAD: return answer(args[1] == 1 && fake.health <= 0);
+    case ITEMSETS::CREATE_ITEMSET: return answer(1);
+    case ITEMSETS::GET_ITEMSET_SIZE: return answer(fake.things.contains(gunman));
+    case ITEMSETS::GET_INDEXED_ITEM_IN_ITEMSET: return answer(gunman);
+    case MISC::_GET_PED_FROM_INDEXED_ITEM: return handle(gunman);
+    case PED::IS_PED_IN_COMBAT: return answer(args[1] == gunman && fake.enemy);
+    case TASK::CLEAR_PED_TASKS: fake.enemy = fake.enemy && args[1] != gunman; return VISE_OK;
     case mission_native: return answer(fake.mission);
     case show_native: fake.objective = reinterpret_cast<const char*>(args[0]); return answer(1);
     case clear_native: fake.objective.clear(); return answer(1);
@@ -319,6 +373,7 @@ int main()
             each();
             world.tick(now);
             move(0.05f);
+            fake.first_person &= fake.has_view;
         }
     };
     const auto nothing = [] {};
@@ -338,6 +393,20 @@ int main()
     down.start(world, Pose::relax, now);
     down.let_go(world);
     expect(!fake.invincible && !down.on(), "letting go halfway leaves nothing behind");
+
+    {
+        alignas(16) std::uint32_t record[56]{};
+        record[0] = 2;
+        record[1] = 1;
+        record[48] = 4;
+        record[49] = 1;
+        record[52] = 0xB846A9F9;
+        record[53] = 0x6B1418B5;
+        const auto place = reinterpret_cast<std::uintptr_t>(record);
+        HeatRecords records;
+        records.inspect(place, place + sizeof(record));
+        expect(records.clear() == 1 && !record[52] && record[53] == 0x6B1418B5, "the heat the police keep is cleared");
+    }
 
     Skip skip;
     expect(!skip.update(true, 0) && !skip.update(true, 2'000), "a button that was already down doesn't skip");
@@ -385,7 +454,79 @@ int main()
         fake.roads = true;
     }
 
-    Rescue rescue(world, death);
+    {
+        const auto file = own_file();
+        std::filesystem::remove(file);
+        const Settings settings(file);
+        expect(settings.hospital() && read_file(file).find("hospital=1") != std::string::npos, "the settings file is made with everything on");
+        write_file(file, "[RealDeath]\r\nhospital=0\r\n");
+        expect(!settings.hospital() && !Settings(file).hospital(), "an option can be turned off, and stays off");
+        std::filesystem::remove(file);
+    }
+
+    for (const bool flying : {false, true}) {
+        for (const auto& [seats, room] : {std::pair{4, true}, {4, false}, {2, true}}) {
+            fake.seats = flying && seats == 2 ? 3 : seats;
+            fake.room_ready = room;
+            fake.has_view = room;
+            fake.stars = 2;
+            fake.enemy = true;
+            fake.things[gunman] = {};
+            fake.pitch = 1;
+            fake.field = flying;
+            const Vec3 home = fake.things[1].place, bed{800, 300, 12}, door{790, 300, 4};
+            Fade fade(world);
+            Ambulance ambulance(world);
+            Helicopter helicopter(world);
+            Help& help = flying ? static_cast<Help&>(helicopter) : ambulance;
+            Ride ride(world, fade);
+            Admission admission(world, fade);
+            down.start(world, Pose::relax, now);
+            expect(flying ? helicopter.call(world.player(), {}, now) : ambulance.call(world.player(), {paints[0], Look::uniform}, now), "help is called");
+            bool rode = false, put = false, vulnerable = false;
+            bool own_eyes = true;
+            int black = 0, blackest = 0, quiet = 0;
+            wait(140'000, [&] {
+                own_eyes &= ride.step() != Ride::Step::inside || fake.first_person != (fake.cameras == 1);
+                help.update(now);
+                ride.update(false, now);
+                admission.update(now);
+                if (help.treated() && ride.step() == Ride::Step::away && !put)
+                    ride.start(help, down, {flying ? 2 : 1}, now);
+                rode |= ride.step() == Ride::Step::inside && fake.things[1].car && !fake.black;
+                quiet += put && !fake.black && fake.ignored;
+                vulnerable |= (ride.step() > Ride::Step::darkening || admission.busy()) && !fake.invincible;
+                black = fake.black ? black + 1 : 0;
+                blackest = std::max(blackest, black);
+                if (ride.over()) {
+                    ride.finish();
+                    admission.start({Spot{bed, 0, true}, Spot{door}}, now);
+                    put = true;
+                }
+            });
+            const bool there = distance(fake.things[1].place, room ? bed : door) < 1;
+            expect(rode == (seats == 4), "you ride along when there is a back seat");
+            expect(own_eyes && !fake.first_person && !fake.cameras, "you see the ride through your own eyes, and only the ride");
+            expect(quiet > 20 * 19 && quiet < 20 * 21 && !fake.ignored && !fake.stars && !fake.enemy, "everyone leaves you alone for 20 seconds after you wake up");
+            expect(put && there && admission.in_bed() == room, "you wake up in the room, or at the door when it doesn't load");
+            expect(!vulnerable && blackest < 20 * 14, "nothing hurts you on the way, and the screen isn't black for long");
+            expect(fake.pitch < 0, "the camera looks down when you wake up");
+            expect(!fake.black && !fake.frozen && !fake.invincible && !fake.ragdoll && !fake.pinned && fake.health == 100, "then you're up as normal");
+            fake.things.erase(gunman);
+            expect(fake.things.size() == 1 && world.empty() && !fake.marks, "and they're gone");
+            fake.things[1].place = home;
+        }
+    }
+    fake.seats = 4;
+    fake.room_ready = true;
+    fake.field = false;
+    fake.health = 200;
+
+    const auto options = own_file();
+    const auto hospital = [&](bool on) { write_file(options, on ? "[RealDeath]\r\nhospital=1\r\n" : "[RealDeath]\r\nhospital=0\r\n"); };
+    hospital(false);
+    const Settings settings(options);
+    Rescue rescue(world, death, settings);
     bool held = false;
     const auto play = [&](std::uint64_t time) {
         std::uint64_t dead_since = 0;
@@ -490,11 +631,38 @@ int main()
     fake.field = false;
     fake.only_road.reset();
 
+    expect(nearest_hospital({900, 1900, 3}).name == "St. Vitus Medical Center" && nearest_hospital({-1500, 3200, 9}).name == "Belville Hospital" &&
+               nearest_hospital({-500, 1000, 3}).name == "Vice City Hospital",
+           "you go to the nearest hospital");
+    expect(nearest_hospital({-5600, 5000, 38}).name == "Ambrosia Hospital" && nearest_hospital({-6400, 500, 9}).name == "Capri Regional Medical Center",
+           "also in the west");
+    expect(std::ranges::all_of(hospitals, [](const Hospital& one) { return one.bed || one.door; }), "every hospital has a place to wake up");
+
+    hospital(true);
+    for (const bool skips : {false, true}) {
+        const Vec3 home = fake.things[1].place;
+        die(world, false);
+        for (int i = 0; i < 1'200 && rescue.phase() != Rescue::Step::riding; ++i)
+            play(50);
+        play(4'000);
+        expect(rescue.phase() == Rescue::Step::riding && fake.things[1].car && fake.objective.starts_with("You're on your way"), "with the option on you ride along");
+        held = skips;
+        play(1'500);
+        held = false;
+        expect(rescue.phase() == (skips ? Rescue::Step::waking : Rescue::Step::riding), "only skipping cuts the ride short");
+        play(60'000);
+        expect(flat_distance(fake.things[1].place, {-1075.74f, 958.43f}) < 1 && fake.health == 100, "you wake up in the hospital");
+        expect(rescue.phase() == Rescue::Step::ready && !fake.black && !fake.frozen && !fake.first_person && clean(), "and nothing is left behind");
+        fake.things[1].place = home;
+    }
+    hospital(false);
+
     fake.mission = true;
     die(world, false);
     play(3'000);
     expect(fake.health == 0 && clean(), "missions handle dying themselves");
     play(10'000);
     fake.mission = false;
+    std::filesystem::remove(options);
     std::puts("ok");
 }

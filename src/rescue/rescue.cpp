@@ -1,5 +1,6 @@
 #include "rescue/rescue.hpp"
 #include "game/text.hpp"
+#include "rescue/hospitals.hpp"
 #include "world/roads.hpp"
 
 #include <utility>
@@ -78,6 +79,7 @@ void Rescue::begin(std::uint64_t now)
         tell("No ambulance can get to you here.", now);
         return enter(Step::left_alone, now);
     }
+    admission.stop();
     enter(Step::reviving, now);
     bring_back(now);
 }
@@ -89,25 +91,9 @@ void Rescue::lie_down(std::uint64_t now)
         world.game.run(TASK::CLEAR_PED_TASKS_IMMEDIATELY, me, false, false);
     set_health(world, me, health_after);
     body.start(world, Pose::relax, now);
-    leave_alone(true);
+    truce.start(now);
     skip.reset();
     enter(Step::down, now);
-}
-
-void Rescue::leave_alone(bool on)
-{
-    const auto& game = world.game;
-    if (on) {
-        protected_one = world.player();
-        if (game.read<std::int32_t>(PLAYER::GET_PLAYER_WANTED_LEVEL, protected_one).value_or(0) > 0)
-            game.run(PLAYER::CLEAR_PLAYER_WANTED_LEVEL, protected_one);
-    }
-    if (!protected_one.valid())
-        return;
-    game.run(PLAYER::SET_POLICE_IGNORE_PLAYER, protected_one, on);
-    game.run(PLAYER::SET_EVERYONE_IGNORE_PLAYER, protected_one, on);
-    if (!on)
-        protected_one = {};
 }
 
 void Rescue::wait_for_help(bool skip_held, std::uint64_t now)
@@ -123,6 +109,11 @@ void Rescue::wait_for_help(bool skip_held, std::uint64_t now)
     }
     if (skip.update(skip_held, now) || prompt.done(world))
         return give_up("skipped", now);
+    if (help->treated() && settings.hospital()) {
+        fallen = {world.position(world.player()), world.heading(world.player())};
+        ride.start(*help, body, {}, now);
+        return enter(Step::riding, now);
+    }
     if (help->treated()) {
         body.get_up(world, health_after, now);
         world.log("rescue: up again " + seconds(death.since(now)) + " after dying");
@@ -138,17 +129,34 @@ void Rescue::wait_for_help(bool skip_held, std::uint64_t now)
         tell("The " + std::string(help->name()) + " couldn't get to you.", now);
         return give_up(help->describe(), now);
     }
-    if (now >= next_look) {
-        next_look = now + 1'000;
-        leave_alone(true);
-    }
+    truce.update(now);
+}
+
+void Rescue::ride_along(bool skip_held, std::uint64_t now)
+{
+    if (prompt.done(world))
+        ride.cut_short();
+    ride.update(skip_held, now);
+    truce.update(now);
+    if (ride.over())
+        wake_up(now);
+}
+
+void Rescue::wake_up(std::uint64_t now)
+{
+    const auto& hospital = nearest_hospital(fallen.place);
+    world.log("rescue: to " + std::string(hospital.name) + ", " + seconds(death.since(now)) + " after dying");
+    ride.finish();
+    truce.end();
+    admission.start({hospital.bed, hospital.door.value_or(fallen)}, now);
+    enter(Step::waking, now);
 }
 
 void Rescue::give_up(const std::string& reason, std::uint64_t now)
 {
     world.log("rescue: normal respawn, " + reason);
     body.let_go(world, false);
-    leave_alone(false);
+    truce.end();
     help->dismiss();
     die(world, false);
     enter(Step::dying, now);
@@ -159,6 +167,7 @@ void Rescue::update(bool skip_held, std::uint64_t now)
     ambulance.update(now);
     helicopter.update(now);
     body.update(world, now);
+    admission.update(now);
     step(skip_held, now);
     talk(skip_held, now);
 }
@@ -171,7 +180,7 @@ void Rescue::tell(std::string words, std::uint64_t now)
 
 void Rescue::talk(bool skip_held, std::uint64_t now)
 {
-    if (at != Step::down) {
+    if (!can_skip()) {
         prompt.hide();
         return objective.show(world, now < notice_until ? notice : "", now);
     }
@@ -180,7 +189,8 @@ void Rescue::talk(bool skip_held, std::uint64_t now)
         return;
     if (prompt.on() || !skip_held)
         prompt.show(world, "Skip", static_cast<std::int32_t>(Skip::hold_time), now);
-    std::string words = help->here()          ? "The medics are here." :
+    std::string words = at == Step::riding    ? "You're on your way to the hospital." :
+                        help->here()          ? "The medics are here." :
                         help == &helicopter ? "A helicopter is on its way." :
                                               "An ambulance is on its way.";
     if (!prompt.on())
@@ -209,10 +219,15 @@ void Rescue::step(bool skip_held, std::uint64_t now)
         }
         return;
     case Step::down: return wait_for_help(skip_held, now);
+    case Step::riding: return ride_along(skip_held, now);
+    case Step::waking:
+        if (!admission.busy())
+            enter(Step::ready, now);
+        return;
     case Step::rising:
         if (body.busy())
             return;
-        leave_alone(false);
+        truce.end();
         return enter(Step::ready, now);
     case Step::dying:
         if (death.dead())
@@ -233,8 +248,10 @@ void Rescue::stop()
 {
     if (at == Step::reviving)
         world.game.run(ENTITY::SET_ENTITY_INVINCIBLE, world.player(), false);
+    ride.stop();
+    admission.stop();
     body.let_go(world);
-    leave_alone(false);
+    truce.end();
     ambulance.dismiss();
     helicopter.dismiss();
     skip.reset();

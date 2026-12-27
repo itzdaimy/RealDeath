@@ -5,6 +5,11 @@
 
 namespace realdeath {
 
+App::App(vise::Host host, const std::string& version) : world(host), tests(world, death, version)
+{
+    world.log(std::string("settings: hospital ") + (settings.hospital() ? "on" : "off"));
+}
+
 App::~App()
 {
     tests.stop();

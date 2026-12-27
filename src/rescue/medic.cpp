@@ -65,6 +65,15 @@ void Medic::sit_in(NativeHandle vehicle, int where)
     world.game.run(PED::SET_PED_INTO_VEHICLE, body(), car, seat);
 }
 
+void Medic::board(int where, std::uint64_t now)
+{
+    if (!car.valid() || !body().valid())
+        return;
+    world.game.run(TASK::CLEAR_PED_TASKS_IMMEDIATELY, body(), false, false);
+    sit_in(car, where);
+    enter(Step::done, now);
+}
+
 void Medic::help(NativeHandle person, Care how, float side, std::uint64_t now)
 {
     patient = person;

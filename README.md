@@ -8,7 +8,7 @@
   When you die in offline GTA VI story mode, an ambulance or a helicopter comes to get you back on your feet.
 </p>
 
-You no longer wake up at the hospital right away. You stay on the ground, an ambulance drives to you with its siren on, and two medics get out to treat you. Out in the middle of nowhere, a helicopter lands next to you instead. Don't feel like waiting? Hold one button and you get the normal respawn.
+You no longer wake up somewhere nearby right away. You stay on the ground, an ambulance drives to you with its siren on, and two medics get out to treat you. Out in the middle of nowhere, a helicopter lands next to you instead. They take you along, and you wake up in the hospital. Don't feel like waiting? Hold one button and you get the normal respawn.
 
 <p align="center">
   <a href="https://github.com/itzdaimy/RealDeath/actions/workflows/ci.yml"><img src="https://github.com/itzdaimy/RealDeath/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
@@ -22,7 +22,11 @@ You no longer wake up at the hospital right away. You stay on the ground, an amb
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/heli_landed.jpg" alt="A yellow helicopter that just landed, with a medic in the open door" width="840">
+  <img src="assets/screenshots/heli_landed.jpg" alt="The helicopter of Vice City Hospital in a field, with two medics helping you in the distance" width="840">
+</p>
+
+<p align="center">
+  <img src="assets/screenshots/hospital_bed.jpg" alt="Jason waking up in a hospital bed, seen from above" width="840">
 </p>
 
 ## Features
@@ -31,14 +35,17 @@ You no longer wake up at the hospital right away. You stay on the ground, an amb
 - A helicopter with a pilot and two medics when you are far from a road, or when the ambulance takes too long
 - Both show up on your minimap, so you can see them coming
 - Two medics who walk to you, treat you and leave again
-- You get up where you died, with half your health
-- Your stars are cleared, and everyone leaves you alone until you are up
+- A short ride in the back, in first person, and then you wake up at the nearest hospital with half your health
+- Seven hospitals all over the map. In Vice City Hospital you wake up in a bed, at the others in front of the entrance
+- Would you rather get up where you died? Turn the hospital off in the [settings](#settings)
+- Your stars are cleared, the police stop looking for you, and people who were fighting you walk away
+- Everyone leaves you alone until 20 seconds after you wake up
 - Uses the game's own text and button prompt
 - Skip at any time, on keyboard and controller
 
 ## The normal respawn
 
-You still go to the hospital when:
+The game still puts you somewhere near where you died when:
 
 - you skip
 - you are on a mission, because the game handles those itself
@@ -62,7 +69,15 @@ RealDeath checks the game build when it starts and does not load on anything els
 2. Download `RealDeath-<version>-windows-x64.zip` from the [latest release](https://github.com/itzdaimy/RealDeath/releases/latest) and extract it.
 3. Close the game and copy `RealDeath.asi` into your VISE `plugins` folder.
 
-There is nothing to set up. To update, replace the file. To remove the mod, delete it. RealDeath keeps no files of its own and changes nothing in your save.
+To update, replace the file. To remove the mod, delete it together with `RealDeath.ini`. RealDeath changes nothing in your save.
+
+## Settings
+
+The mod makes `RealDeath.ini` in your `plugins` folder the first time it starts. Changes work right away, without a restart.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `hospital` | `1` | You ride along and wake up in the hospital. With `0` you get up where you died. |
 
 ## Controls
 
@@ -82,6 +97,7 @@ Look for lines that start with `RealDeath:` in `vise.log`.
 | `ambulance: no closer at …` | The ambulance was stuck, so it was put on a road closer to you or the medics walk the last part. |
 | `helicopter: There's nowhere to land, …` | There is no open, flat ground close to you, so no helicopter can come. |
 | `rescue: the ambulance takes too long, …` | A helicopter took over from the ambulance. |
+| `hospital: didn't load, …` | The room didn't load in time, so you got up where you died. |
 | `stopped, …` | Something went wrong and the mod turned itself off. Restart the game. |
 
 Nothing happens when you die? Turn off god mode in other mods, and check that you are not on a mission. Other mods that change what happens when you die can get in the way.

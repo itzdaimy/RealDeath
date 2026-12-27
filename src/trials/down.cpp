@@ -51,7 +51,7 @@ public:
     std::string_view name() const override { return "Skip"; }
     std::string_view steps() const override
     {
-        return "You go down. Hold Backspace, or B or circle on a controller, for a second. Then you die for real and the game takes you to the hospital.";
+        return "You go down. Hold Backspace, or B or circle on a controller, for a second. Then you die for real and the game respawns you.";
     }
     void start(std::uint64_t now) override
     {

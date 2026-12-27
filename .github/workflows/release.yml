@@ -109,6 +109,7 @@ jobs:
           cp assets/branding/cover.png .gta6mods/images/1-cover.png
           cp assets/screenshots/medics_here.jpg .gta6mods/images/2-medics.jpg
           cp assets/screenshots/heli_landed.jpg .gta6mods/images/3-helicopter.jpg
+          cp assets/screenshots/hospital_bed.jpg .gta6mods/images/4-hospital.jpg
 
       - name: Publish
         if: steps.listing.outputs.ready == 'true'

@@ -6,7 +6,8 @@ namespace realdeath {
 Trials all_trials(TestStage& stage)
 {
     Trials trials;
-    for (const auto make : {watch_trial, revive_trial, down_trial, catch_trial, medic_trial, ambulance_trial, who_trial, paint_trial, helicopter_trial, skip_trial})
+    for (const auto make : {watch_trial, revive_trial, down_trial, catch_trial, medic_trial, ambulance_trial, who_trial, paint_trial, helicopter_trial,
+                            skip_trial, ride_trial, spots_trial, room_trial})
         trials.push_back(make(stage));
     return trials;
 }

@@ -1,8 +1,10 @@
 #include "app.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <exception>
 #include <memory>
+#include <utility>
 
 namespace {
 
@@ -10,6 +12,8 @@ struct Session {
     vise::Host host;
     vise_handle_t tick{};
     std::unique_ptr<realdeath::App> app;
+    std::uint64_t seen{};
+    std::uint64_t played = 1'000;
 };
 
 Session session;
@@ -19,8 +23,11 @@ void VISE_CALL on_tick(void*, double)
     if (!session.app)
         return;
     try {
-        const auto now = std::chrono::steady_clock::now().time_since_epoch();
-        session.app->tick(std::chrono::duration_cast<std::chrono::milliseconds>(now).count());
+        constexpr std::uint64_t longest_frame = 250;
+        const auto clock = std::chrono::steady_clock::now().time_since_epoch();
+        const std::uint64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(clock).count();
+        session.played += std::min(now - std::exchange(session.seen, now), longest_frame);
+        session.app->tick(session.played);
     } catch (const std::exception& error) {
         session.host.log(VISE_LOG_ERROR, std::string("RealDeath: stopped, ") + error.what());
         session.app.reset();

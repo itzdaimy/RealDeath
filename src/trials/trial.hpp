@@ -4,6 +4,7 @@
 #include "rescue/death.hpp"
 #include "rescue/down.hpp"
 #include "rescue/skip.hpp"
+#include "trials/spots.hpp"
 
 #include <memory>
 #include <optional>
@@ -16,6 +17,7 @@ namespace realdeath {
 struct TestStage {
     World& world;
     const Death& death;
+    Spots spots;
     bool skip_held = false;
     Look look = Look::uniform;
     std::size_t care = 0;
@@ -61,6 +63,9 @@ std::unique_ptr<Trial> who_trial(TestStage& stage);
 std::unique_ptr<Trial> paint_trial(TestStage& stage);
 std::unique_ptr<Trial> helicopter_trial(TestStage& stage);
 std::unique_ptr<Trial> skip_trial(TestStage& stage);
+std::unique_ptr<Trial> ride_trial(TestStage& stage);
+std::unique_ptr<Trial> spots_trial(TestStage& stage);
+std::unique_ptr<Trial> room_trial(TestStage& stage);
 
 Trials all_trials(TestStage& stage);
 

@@ -36,6 +36,7 @@ public:
 
     bool call(std::uint64_t model, Look look, Vec3 place, float heading, std::uint64_t now, Seat ride = {});
     void sit_in(NativeHandle car, int seat);
+    void board(int seat, std::uint64_t now);
     void help(NativeHandle patient, Care care, float turn, std::uint64_t now);
     void update(std::uint64_t now);
     void dismiss();

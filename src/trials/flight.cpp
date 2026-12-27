@@ -60,7 +60,7 @@ public:
     std::string_view name() const override { return "Helicopter paint"; }
     std::string_view steps() const override
     {
-        return "Stand somewhere open. A helicopter in front of you goes through all 28 paints, 4 seconds each. Press F6 at the best one, the Helicopter tet uses it too.";
+        return "Stand somewhere open. A helicopter in front of you goes through the 8 Swifts and the old Maverick, 4 seconds each. Press F6 at the best one, the Helicopter test uses it too.";
     }
     void start(std::uint64_t now) override
     {
@@ -82,7 +82,7 @@ public:
         }
         const auto car = world.entity(id);
         if (!car.valid())
-            return world.waiting(id) ? "The elicopter is being made" : "The helicopter didn't appear";
+            return world.waiting(id) ? "The helicopter is being made" : "The helicopter didn't appear";
         if (!next) {
             next = now + 4'000;
             world.game.run(VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY, car, false, 0, false);
@@ -137,7 +137,7 @@ public:
         switch (helicopter.step()) {
         case Helicopter::Step::helping: return "Stand still, the medics come to you";
         case Helicopter::Step::leaving: return "Watch it fly off";
-        case Helicopter::Step::gone: return "Is everything gone? ress F6";
+        case Helicopter::Step::gone: return "Is everything gone? Press F6";
         case Helicopter::Step::failed: return "That didn't work. Press F6 and try again somewhere else";
         default: return "Wait here for the helicopter";
         }
