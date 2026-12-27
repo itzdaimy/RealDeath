@@ -11,6 +11,13 @@
 You no longer wake up at the hospital right away. You stay on the ground, an ambulance drives to you with its siren on, and two medics get out to treat you. Don't feel like waiting? Hold one button and you get the normal respawn.
 
 <p align="center">
+  <a href="https://github.com/itzdaimy/RealDeath/actions/workflows/ci.yml"><img src="https://github.com/itzdaimy/RealDeath/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://github.com/itzdaimy/RealDeath/releases/latest"><img src="https://img.shields.io/github/v/release/itzdaimy/RealDeath?sort=semver&label=release" alt="Latest release"></a>
+  <a href="https://github.com/itzdaimy/RealDeath/releases"><img src="https://img.shields.io/github/downloads/itzdaimy/RealDeath/total" alt="Downloads"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+</p>
+
+<p align="center">
   <img src="assets/screenshots/medics_here.jpg" alt="Two medics next to you on the ground, with the skip button in the corner" width="840">
 </p>
 
