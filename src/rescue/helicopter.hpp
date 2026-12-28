@@ -46,6 +46,7 @@ public:
 
     Step step() const { return at; }
     bool took_off() const { return flew; }
+    Crew crew() override { return {world.entity(id), &helper, &medic, false}; }
     std::string_view name() const override { return "helicopter"; }
     bool here() const override { return at == Step::helping; }
     bool treated() const override { return medic.treated() || helper.treated(); }

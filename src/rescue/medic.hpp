@@ -3,6 +3,7 @@
 #include "world/people.hpp"
 
 #include <array>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -10,6 +11,8 @@ namespace realdeath {
 
 enum class Look : std::uint8_t { as_made, uniform, passer_by };
 inline constexpr std::array<std::string_view, 3> look_names{"As made", "Own uniform", "Passer-by"};
+
+inline constexpr float hurry = 2, stroll = 1;
 
 inline constexpr std::uint64_t male_medic = 0x7462BBDCEB2B8C3B;
 inline constexpr std::uint64_t female_medic = 0x8EB4DCF5D5E5A2D4;
@@ -27,7 +30,7 @@ struct Seat {
 
 class Medic {
 public:
-    enum class Step : std::uint8_t { away, coming, dressing, ready, leaving_car, walking, treating, returning, boarding, done, failed };
+    enum class Step : std::uint8_t { away, coming, dressing, ready, leaving_car, walking, treating, going, there, returning, boarding, done, failed };
 
     explicit Medic(World& world) : world(world) {}
     ~Medic() { dismiss(); }
@@ -38,6 +41,10 @@ public:
     void sit_in(NativeHandle car, int seat);
     void board(int seat, std::uint64_t now);
     void help(NativeHandle patient, Care care, float turn, std::uint64_t now);
+    void go_to(Vec3 place, float speed, std::uint64_t now);
+    void put_at(Vec3 place, float heading, std::uint64_t now);
+    void keep_treating(bool on) { staying = on; }
+    void send_back(std::uint64_t now);
     void update(std::uint64_t now);
     void dismiss();
     void leave_to_game();
@@ -54,6 +61,7 @@ private:
     void let_clothes_go();
     void fail(std::string reason);
     void dress(std::uint64_t now);
+    void get_out(std::uint64_t now);
     void head_for_patient();
     void treat();
     void go_back(std::uint64_t now);
@@ -75,6 +83,9 @@ private:
     Care care;
     float turn = 0;
     bool helped = false;
+    bool staying = false;
+    std::optional<Vec3> errand;
+    float pace = 1;
     Vec3 home;
     Vec3 spot;
     std::string why;

@@ -32,6 +32,7 @@ Settings::Settings(std::filesystem::path place) : file(std::move(place))
     if (file.empty())
         return;
     add(general, L"hospital");
+    add(general, L"stretcher");
     for (const auto& hospital : hospitals)
         add(places, wide(hospital.name).c_str());
 }
@@ -39,6 +40,11 @@ Settings::Settings(std::filesystem::path place) : file(std::move(place))
 bool Settings::hospital() const
 {
     return on(general, L"hospital");
+}
+
+bool Settings::stretcher() const
+{
+    return on(general, L"stretcher");
 }
 
 bool Settings::goes_to(std::string_view hospital) const

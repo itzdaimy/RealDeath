@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(RealDeath VERSION 0.4.1 LANGUAGES CXX)
+project(RealDeath VERSION 0.5.0 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "RealDeath requires Windows x64. Configure Visual Studio with -A x64.")
@@ -14,11 +14,11 @@ endif()
 
 include(FetchContent)
 set(VISE_SDK_ARCHIVE
-    "https://github.com/letilav0/VISE/releases/download/v1.0.1/VISE-Developer-SDK-1.0.1-windows-x64.zip"
+    "https://github.com/letilav0/VISE/releases/download/v1.2.0/VISE-Developer-SDK-1.2.0-windows-x64.zip"
     CACHE STRING "Release URL or absolute path to the VISE Developer SDK zip")
 FetchContent_Declare(vise_sdk
     URL "${VISE_SDK_ARCHIVE}"
-    URL_HASH SHA256=4a484f11b773a752d5c6f422b3970fd1ae433477922ffec7da7d4153bd56aa23
+    URL_HASH SHA256=3012b12467edd214e2f364666c58e95b865465a9568be8c29500e524f540a318
 )
 FetchContent_MakeAvailable(vise_sdk)
 find_package(VISE 0.1.0 EXACT CONFIG REQUIRED PATHS "${vise_sdk_SOURCE_DIR}" NO_DEFAULT_PATH)

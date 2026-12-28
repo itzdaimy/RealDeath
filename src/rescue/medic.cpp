@@ -9,7 +9,6 @@ using namespace vise::natives;
 
 namespace {
 
-constexpr float hurry = 2, stroll = 1;
 constexpr float beside_patient = 0.9f;
 constexpr std::uint64_t treat_time = 6'000;
 constexpr float time_per_metre = 400;
@@ -76,14 +75,52 @@ void Medic::board(int where, std::uint64_t now)
 
 void Medic::help(NativeHandle person, Care how, float side, std::uint64_t now)
 {
+    if (!body().valid())
+        return;
     patient = person;
     care = how;
     turn = side;
+    errand.reset();
     walk_time = 20'000 + static_cast<std::uint64_t>(flat_distance(world.position(body()), world.position(patient)) * time_per_metre);
-    if (!car.valid())
-        return enter(Step::walking, now);
+    get_out(now);
+}
+
+void Medic::go_to(Vec3 place, float speed, std::uint64_t now)
+{
+    if (!body().valid())
+        return;
+    errand = place;
+    pace = speed;
+    world.game.run(TASK::CLEAR_PED_TASKS, body(), false, false);
+    get_out(now);
+}
+
+void Medic::get_out(std::uint64_t now)
+{
+    if (!world.seated(body()))
+        return enter(errand ? Step::going : Step::walking, now);
     world.game.run(TASK::TASK_LEAVE_ANY_VEHICLE, body(), 0, 0);
     enter(Step::leaving_car, now);
+}
+
+void Medic::put_at(Vec3 place, float heading, std::uint64_t now)
+{
+    const auto person = body();
+    if (!person.valid())
+        return;
+    const auto& game = world.game;
+    game.run(TASK::CLEAR_PED_TASKS_IMMEDIATELY, person, false, false);
+    game.run(ENTITY::SET_ENTITY_COORDS_NO_OFFSET, person, place, false, false, false, 0.f);
+    game.run(ENTITY::SET_ENTITY_HEADING, person, heading);
+    game.run(ENTITY::PLACE_ENTITY_ON_GROUND_PROPERLY, person, false);
+    enter(Step::there, now);
+}
+
+void Medic::send_back(std::uint64_t now)
+{
+    staying = false;
+    if (body().valid() && (at == Step::treating || at == Step::going || at == Step::there))
+        go_back(now);
 }
 
 void Medic::dress(std::uint64_t now)
@@ -171,11 +208,11 @@ void Medic::update(std::uint64_t now)
         [[fallthrough]];
     case Step::dressing: return dress(now);
     case Step::leaving_car:
-        if (!game.read<bool>(PED::IS_PED_IN_ANY_VEHICLE, person, false, false, false).value_or(false) && now - since > 500)
-            return enter(Step::walking, now);
+        if (!world.seated(person) && now - since > 500)
+            return enter(errand ? Step::going : Step::walking, now);
         if (now - since > 8'000) {
             game.run(TASK::CLEAR_PED_TASKS_IMMEDIATELY, person, false, false);
-            enter(Step::walking, now);
+            enter(errand ? Step::going : Step::walking, now);
         }
         return;
     case Step::walking:
@@ -196,9 +233,20 @@ void Medic::update(std::uint64_t now)
     case Step::treating:
         if (now - since > treat_time) {
             helped = true;
-            go_back(now);
+            if (!staying)
+                go_back(now);
         }
         return;
+    case Step::going: {
+        const float left = flat_distance(world.position(person), *errand);
+        if (left < 0.6f || (left < 1.8f && now - since > 1'000 && world.speed(person) < 0.3f))
+            return enter(Step::there, now);
+        if (now >= next_walk) {
+            next_walk = now + 4'000;
+            walk_to(world, person, *errand, pace);
+        }
+        return;
+    }
     case Step::returning:
         if (now >= next_walk) {
             next_walk = now + 6'000;
@@ -234,7 +282,8 @@ void Medic::dismiss()
     id = 0;
     car = patient = {};
     outfit = 0;
-    helped = false;
+    helped = staying = false;
+    errand.reset();
     at = Step::away;
 }
 
@@ -255,6 +304,8 @@ std::string Medic::describe() const
     case Step::leaving_car: return "The medic gets out";
     case Step::walking: return "The medic comes to you, " + fixed(flat_distance(world.position(body()), world.position(patient)), 0) + " m";
     case Step::treating: return "The medic treats you";
+    case Step::going: return "The medic walks, " + fixed(flat_distance(world.position(body()), *errand), 0) + " m to go";
+    case Step::there: return "The medic is there";
     case Step::returning: return "The medic walks back";
     case Step::boarding: return "The medic gets in again";
     case Step::done: return "The medic is done";

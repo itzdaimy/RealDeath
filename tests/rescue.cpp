@@ -5,6 +5,7 @@
 #include "rescue/hospitals.hpp"
 #include "rescue/rescue.hpp"
 #include "rescue/ride.hpp"
+#include "rescue/stretcher.hpp"
 
 #include <process.h>
 
@@ -17,6 +18,7 @@
 #include <cstring>
 #include <map>
 #include <string>
+#include <tuple>
 #include <utility>
 
 using namespace realdeath;
@@ -35,9 +37,14 @@ struct Body {
     std::uint64_t car = 0;
     int seat = 0;
     bool person = true;
+    std::uint64_t holder = 0;
+    float lean = 0;
+    bool posed = false;
+    Vec3 offset;
 };
 
 constexpr std::uint64_t gunman = 50;
+constexpr std::uint64_t gurney = vise::game::model_hash64("prop_am_gurney_01a");
 
 struct FakeGame {
     std::map<std::uint64_t, Body> things{{1, {}}};
@@ -75,6 +82,13 @@ struct FakeGame {
     int cameras = 0;
     float pitch = 1;
     bool enemy = false;
+    bool gurneys = true;
+    bool attachable = true;
+    bool zigzags = false;
+    float clock = 0;
+    bool lucia = false;
+    bool collides = true;
+    bool doors = false;
     std::string objective;
 } fake;
 
@@ -153,12 +167,45 @@ vise_status_t VISE_CALL invoke(void*, std::uint64_t native, vise_native_ctx_v1* 
     const auto thing = [&]() -> Body& { return fake.things[args[1]]; };
     switch (native) {
     case PLAYER::PLAYER_PED_ID: return handle(1);
-    case STREAMING::IS_MODEL_VALID:
+    case STREAMING::IS_MODEL_VALID: return answer(args[0] != gurney || fake.gurneys);
     case STREAMING::HAS_MODEL_LOADED:
     case MISC::_HAS_OUTFIT_REQUEST_LOADED:
     case INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED: return answer(1);
     case vise::spawn::create_ped_tracked_hash: return spawn(true);
     case vise::spawn::create_vehicle_tracked_hash: return spawn(false);
+    case vise::spawn::create_object_tracked_hash:
+        fake.things[++fake.next] = {args[0], vector(args + 1), 0, {}, 0, 0, 0, false};
+        fake.requests[++fake.last_request] = fake.next;
+        return answer(fake.last_request);
+    case ENTITY::GET_ENTITY_MODEL: return answer(thing().model);
+    case MISC::GET_MODEL_DIMENSIONS: {
+        const Vec3 half = args[0] == gurney ? Vec3{0.35f, 1, 0.5f} : Vec3{1.1f, 3, 1};
+        const Vec3 low{-half.x, -half.y, -half.z};
+        std::memcpy(reinterpret_cast<void*>(args[1]), &low, sizeof(low));
+        std::memcpy(reinterpret_cast<void*>(args[2]), &half, sizeof(half));
+        return VISE_OK;
+    }
+    case ENTITY::ATTACH_ENTITY_TO_ENTITY:
+        thing().holder = args[3];
+        thing().offset = vector(args + 5);
+        thing().lean = vector(args + 7).x;
+        return VISE_OK;
+    case ENTITY::SET_ENTITY_ROTATION:
+        thing().lean = vector(args + 2).x;
+        thing().heading = vector(args + 2).z;
+        return VISE_OK;
+    case TASK::TASK_START_SCENARIO_IN_PLACE_HASH: thing().posed = true; return VISE_OK;
+    case ENTITY::DETACH_ENTITY: thing().holder = 0; return VISE_OK;
+    case ENTITY::IS_ENTITY_ATTACHED: return answer(thing().holder != 0);
+    case ENTITY::GET_ENTITY_HEADING: return number(thing().heading);
+    case ENTITY::SET_ENTITY_HEADING: std::memcpy(&thing().heading, args + 2, sizeof(float)); return VISE_OK;
+    case ENTITY::SET_ENTITY_COLLISION:
+        if (args[1] == 1)
+            fake.collides = args[2] != 0;
+        return VISE_OK;
+    case VEHICLE::SET_VEHICLE_DOOR_OPEN: fake.doors = true; return VISE_OK;
+    case VEHICLE::SET_VEHICLE_DOOR_SHUT: fake.doors = false; return VISE_OK;
+    case PLAYER::_GET_PLAYER_CHARACTER_HASH: return answer(fake.lucia ? 0xD058819F : 0x072B3FF4);
     case vise::spawn::create_result_hash:
         call->returns[0] = 2;
         call->returns[1] = 0;
@@ -199,6 +246,7 @@ vise_status_t VISE_CALL invoke(void*, std::uint64_t native, vise_native_ctx_v1* 
     case ENTITY::SET_ENTITY_COORDS_NO_OFFSET:
         if (fake.movable)
             thing().place = vector(args + 2);
+        thing().posed = false;
         return VISE_OK;
     case PED::SET_PED_INTO_VEHICLE:
         thing().car = args[3];
@@ -214,7 +262,17 @@ vise_status_t VISE_CALL invoke(void*, std::uint64_t native, vise_native_ctx_v1* 
         return VISE_OK;
     case PED::IS_PED_IN_ANY_VEHICLE: return answer(thing().car != 0);
     case PED::GET_VEHICLE_PED_IS_USING: return handle(thing().car);
-    case TASK::CLEAR_PED_TASKS_IMMEDIATELY: thing().car = 0; return VISE_OK;
+    case TASK::CLEAR_PED_TASKS_IMMEDIATELY:
+        thing().car = 0;
+        thing().goal.reset();
+        thing().posed = false;
+        return VISE_OK;
+    case ENTITY::GET_ENTITY_ROTATION: {
+        const Vec3 turn{thing().lean, 0, thing().heading};
+        std::memcpy(call->returns, &turn, sizeof(turn));
+        call->return_count = 2;
+        return VISE_OK;
+    }
     case VEHICLE::GET_VEHICLE_MODEL_NUMBER_OF_SEATS: return answer(static_cast<std::uint64_t>(fake.seats));
     case ENTITY::FREEZE_ENTITY_POSITION:
         if (args[1] == 1)
@@ -286,13 +344,17 @@ vise_status_t VISE_CALL invoke(void*, std::uint64_t native, vise_native_ctx_v1* 
     case VEHICLE::IS_VEHICLE_SIREN_ON: return answer(fake.siren);
     case ENTITY::_DELETE_ENTITY_DEFERRED: return VISE_OK;
     case VEHICLE::DELETE_VEHICLE:
+    case OBJECT::DELETE_OBJECT:
     case ENTITY::DELETE_ENTITY: {
         std::uint64_t target[2];
         std::memcpy(target, reinterpret_cast<const void*>(args[0]), sizeof(target));
         fake.things.erase(target[1]);
         return VISE_OK;
     }
-    case vise::pools::snapshot_hash: ++fake.walks; return answer(fake.things.size());
+    case vise::pools::snapshot_hash:
+        expect(args[0] != static_cast<std::uint64_t>(vise::pools::Kind::object), "nobody lists every object, the game crashes on it");
+        ++fake.walks;
+        return answer(fake.things.size());
     case vise::pools::snapshot_at_hash: return handle(std::next(fake.things.begin(), static_cast<int>(args[1]))->first);
     case ENTITY::SET_ENTITY_INVINCIBLE: fake.invincible = args[2] != 0; return VISE_OK;
     case ENTITY::SET_ENTITY_HEALTH: fake.health = static_cast<int>(args[2]); return VISE_OK;
@@ -328,22 +390,37 @@ vise_status_t VISE_CALL invoke(void*, std::uint64_t native, vise_native_ctx_v1* 
 
 void move(float time)
 {
+    fake.clock += time;
     for (auto& [id, body] : fake.things) {
         if (body.car) {
             body.place = fake.things[body.car].place;
             continue;
         }
+        if (body.holder && !body.posed && (id != 1 || fake.attachable)) {
+            const auto& holder = fake.things[body.holder];
+            body.heading = holder.heading;
+            body.place = beside(holder.place, holder.heading, body.offset.x, body.offset.y, body.offset.z);
+            continue;
+        }
         if (!body.goal)
             continue;
         const float left = distance(body.place, *body.goal), step = body.pace * time;
+        if (left > step && body.person)
+            body.heading = heading_to(body.place, *body.goal);
         if (left <= step) {
             body.place = *body.goal;
             body.goal.reset();
             continue;
         }
-        body.place.x += (body.goal->x - body.place.x) * step / left;
-        body.place.y += (body.goal->y - body.place.y) * step / left;
-        body.place.z += (body.goal->z - body.place.z) * step / left;
+        const float up = body.place.z + (body.goal->z - body.place.z) * step / left;
+        if (body.person && fake.zigzags) {
+            body.heading += 0.4f * std::sin(fake.clock * 3);
+            body.place = beside(body.place, body.heading, 0, step);
+        } else {
+            body.place.x += (body.goal->x - body.place.x) * step / left;
+            body.place.y += (body.goal->y - body.place.y) * step / left;
+        }
+        body.place.z = up;
     }
 }
 
@@ -531,6 +608,107 @@ int main()
     fake.field = false;
     fake.health = 200;
 
+    for (const bool flying : {false, true}) {
+        for (const auto& [gurneys, skips] : {std::pair{true, false}, {true, true}, {false, false}}) {
+            fake.gurneys = gurneys;
+            fake.attachable = !flying;
+            fake.zigzags = true;
+            fake.field = flying;
+            const Vec3 home = fake.things[1].place;
+            Fade fade(world);
+            Ambulance ambulance(world);
+            Helicopter helicopter(world);
+            Help& help = flying ? static_cast<Help&>(helicopter) : ambulance;
+            Stretcher stretcher(world, fade);
+            Ride ride(world, fade);
+            down.start(world, Pose::relax, now);
+            expect(flying ? helicopter.call(world.player(), {}, now) : ambulance.call(world.player(), {paints[0], Look::uniform}, now), "help is called");
+            bool lay = false, vulnerable = false, pushed = false, rode = false, open = false, asked = false;
+            int black = 0, blackest = 0, off = 0, longest_off = 0;
+            float moved = 0, medic_turned = 0, gurney_turned = 0;
+            std::map<std::uint64_t, float> facing;
+            const auto turned = [&](std::uint64_t id) {
+                const float before = facing.contains(id) ? facing[id] : fake.things[id].heading;
+                facing[id] = fake.things[id].heading;
+                return std::abs(std::remainder(facing[id] - before, 6.2832f));
+            };
+            wait(140'000, [&] {
+                help.update(now);
+                stretcher.update(skips && stretcher.step() == Stretcher::Step::pushing && now % 3'000 > 500, now);
+                ride.update(false, now);
+                if (help.here() && !std::exchange(asked, asked || help.here()))
+                    stretcher.start(help.crew(), world.player(), {}, now);
+                if (help.treated() && stretcher.ready())
+                    stretcher.carry(down, now);
+                const auto& me = fake.things[1];
+                if (stretcher.step() == Stretcher::Step::pushing) {
+                    const auto bed = std::ranges::find_if(fake.things, [](const auto& one) { return one.second.model == gurney; });
+                    const auto pusher = std::ranges::find_if(fake.things, [&](const auto& one) {
+                        return one.first != 1 && one.second.person && bed != fake.things.end() && flat_distance(one.second.place, bed->second.place) < 1.7f;
+                    });
+                    lay = pusher != fake.things.end() && flat_distance(me.place, bed->second.place) < 0.3f && me.lean > 1.5f;
+                    if (lay) {
+                        medic_turned += turned(pusher->first);
+                        gurney_turned += turned(bed->first);
+                    }
+                    off = lay ? 0 : off + 1;
+                    longest_off = std::max(longest_off, off);
+                    pushed |= !fake.black;
+                    moved = std::max(moved, flat_distance(me.place, home));
+                    open |= fake.doors;
+                }
+                vulnerable |= (stretcher.carrying() || stretcher.over()) && stretcher.step() != Stretcher::Step::darkening && !fake.invincible;
+                black = fake.black ? black + 1 : 0;
+                blackest = std::max(blackest, black);
+                if (help.treated() && !rode && (stretcher.over() || stretcher.step() == Stretcher::Step::failed)) {
+                    rode = true;
+                    expect(!me.holder && !me.lean && !fake.frozen && fake.collides && stretcher.skipped() == skips, "you're off the gurney before the ride");
+                    stretcher.finish();
+                    ride.start(help, down, {.length = 3'000}, now);
+                }
+                if (ride.over()) {
+                    ride.finish();
+                    fade.in(0);
+                    fake.invincible = false;
+                    world.game.run(TASK::CLEAR_PED_TASKS_IMMEDIATELY, world.player(), false, false);
+                }
+            });
+            expect(rode, "you always get into the back");
+            std::printf("turned: medic %.2f, gurney %.2f\n", medic_turned, gurney_turned);
+            expect(!gurneys || skips || gurney_turned < medic_turned / 2, "the gurney doesn't zigzag along with the medic");
+            expect(lay == gurneys && pushed == gurneys && open == gurneys, "you're pushed on a gurney with the doors open, when there is one");
+            expect(longest_off < (fake.attachable ? 2 : 25) && (skips || !gurneys || moved > 3), "the gurney takes you along");
+            expect(!vulnerable && blackest < 20 * 5, "nothing hurts you on the gurney, and it's only black for a moment");
+            expect(stretcher.step() == Stretcher::Step::away, "the gurney is done");
+            help.dismiss();
+            wait(5'000, nothing);
+            expect(!fake.black && !fake.doors && fake.collides && !fake.ragdoll, "the gurney leaves you as you were");
+            expect(fake.things.size() == 1 && world.empty() && !fake.outfits, "and is gone");
+            fake.things[1] = {};
+            fake.things[1].place = home;
+        }
+    }
+    fake.gurneys = fake.attachable = true;
+    fake.zigzags = fake.field = false;
+
+    for (const bool lucia : {false, true}) {
+        fake.lucia = lucia;
+        const Vec3 home = fake.things[1].place;
+        Fade fade(world);
+        Admission admission(world, fade);
+        admission.start({Spot{{800, 300, 12}, 1, true}, Spot{{790, 300, 4}}}, now);
+        float facing = 0;
+        wait(30'000, [&] {
+            admission.update(now);
+            if (admission.step() == Admission::Step::lying)
+                facing = fake.things[1].heading;
+        });
+        expect(std::cos(facing - 1) * (lucia ? -1 : 1) > 0.99f, "only Lucia is turned around in bed");
+        fake.things[1].place = home;
+    }
+    fake.lucia = false;
+    fake.health = 200;
+
     const auto options = own_file();
     const auto hospital = [&](bool on) { write_file(options, on ? "[RealDeath]\r\nhospital=1\r\n" : "[RealDeath]\r\nhospital=0\r\n"); };
     hospital(false);
@@ -649,10 +827,48 @@ int main()
     expect(std::ranges::all_of(hospitals, [](const Hospital& one) { return one.bed || one.door; }), "every hospital has a place to wake up");
 
     hospital(true);
+    for (const auto& [far, stretcher, skips] : {std::tuple{false, true, false}, {false, true, true}, {false, false, false}, {true, true, false}, {true, true, true}}) {
+        const Vec3 home = fake.things[1].place;
+        write_file(options, stretcher ? "[RealDeath]\r\nhospital=1\r\n" : "[RealDeath]\r\nhospital=1\r\nstretcher=0\r\n");
+        fake.field = far;
+        if (far)
+            fake.only_road = Vec3{5'000, 0, 0};
+        die(world, false);
+        bool carried = false, told = false, rode = false;
+        for (int i = 0; i < 4'000 && (i < 20 || rescue.phase() != Rescue::Step::ready); ++i) {
+            play(50);
+            const bool now_carried = rescue.phase() == Rescue::Step::carried;
+            carried |= now_carried;
+            told |= now_carried && fake.objective.starts_with(far ? "The medics take you to the helicopter." : "The medics take you to the ambulance.");
+            rode |= rescue.phase() == Rescue::Step::riding;
+            held = skips && now_carried && !fake.black;
+        }
+        held = false;
+        expect(carried == stretcher && told == stretcher, "the medics put you on the stretcher, unless it's off");
+        expect(rode != skips && flat_distance(fake.things[1].place, {-1075.74f, 958.43f}) < 1, "then you ride along, or go straight to the hospital when you skip");
+        play(60'000);
+        expect(rescue.phase() == Rescue::Step::ready && !fake.black && !fake.frozen && fake.collides && !fake.doors && clean(), "and the stretcher leaves nothing behind");
+        fake.things[1].place = home;
+        fake.only_road.reset();
+    }
+    fake.field = false;
+    hospital(true);
+
+    die(world, false);
+    const auto gurney_there = [] { return std::ranges::any_of(fake.things, [](const auto& one) { return one.second.model == gurney; }); };
+    for (int i = 0; i < 1'200 && !gurney_there(); ++i)
+        play(50);
+    expect(gurney_there() && rescue.phase() == Rescue::Step::down, "the stretcher comes while they treat you");
+    held = true;
+    play(1'500);
+    held = false;
+    play(20'000);
+    expect(!gurney_there() && rescue.phase() == Rescue::Step::ready && fake.health == 200 && !fake.doors && clean(), "skipping before you're on it is a normal respawn");
+
     for (const bool skips : {false, true}) {
         const Vec3 home = fake.things[1].place;
         die(world, false);
-        for (int i = 0; i < 1'200 && rescue.phase() != Rescue::Step::riding; ++i)
+        for (int i = 0; i < 2'000 && rescue.phase() != Rescue::Step::riding; ++i)
             play(50);
         play(4'000);
         expect(rescue.phase() == Rescue::Step::riding && fake.things[1].car && fake.objective.starts_with("You're on your way"), "with the option on you ride along");

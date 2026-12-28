@@ -15,9 +15,14 @@ float flat_distance(Vec3 a, Vec3 b);
 float heading_to(Vec3 from, Vec3 to);
 Vec3 beside(Vec3 from, float heading, float right, float forward, float up = 0);
 
+struct Bounds {
+    Vec3 low;
+    Vec3 high;
+};
+
 class World {
 public:
-    enum class Kind : std::uint8_t { person, vehicle };
+    enum class Kind : std::uint8_t { person, vehicle, object };
     using Id = std::uint32_t;
 
     explicit World(vise::Host host) : game(host), host(host) {}
@@ -43,6 +48,8 @@ public:
     bool dead(NativeHandle entity) const;
     bool seated(NativeHandle person) const;
     int seats(NativeHandle car) const;
+    std::optional<Bounds> bounds(NativeHandle entity) const;
+    bool lucia() const;
     float behind_camera() const;
 
     const Game game;

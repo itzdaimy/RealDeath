@@ -1,10 +1,10 @@
 ## Install
 
-1. Install [VISE 1.0.1](https://github.com/letilav0/VISE/releases/tag/v1.0.1) if you don't have it yet.
+1. Install [VISE 1.2.0](https://github.com/letilav0/VISE/releases/tag/v1.2.0) if you don't have it yet.
 2. Download the .zip and extract it.
 3. Close the game and copy `RealDeath.asi` into your VISE `plugins` folder.
 
-There is nothing to set up. Would you rather get up where you died than in the hospital? Start the game once and set `hospital=0` in `plugins/RealDeath.ini`. You can also turn off single hospitals there.
+There is nothing to set up. Would you rather get up where you died than in the hospital? Start the game once and set `hospital=0` in `plugins/RealDeath.ini`. You can also turn off the stretcher or single hospitals there.
 
 ## Controls
 

@@ -9,6 +9,7 @@
 #include "rescue/hospitals.hpp"
 #include "rescue/ride.hpp"
 #include "rescue/skip.hpp"
+#include "rescue/stretcher.hpp"
 #include "rescue/truce.hpp"
 #include "world/objective.hpp"
 #include "world/prompt.hpp"
@@ -17,7 +18,7 @@ namespace realdeath {
 
 class Rescue {
 public:
-    enum class Step : std::uint8_t { ready, reviving, down, rising, riding, waking, dying, left_alone };
+    enum class Step : std::uint8_t { ready, reviving, down, rising, carried, riding, waking, dying, left_alone };
 
     Rescue(World& world, const Death& death, const Settings& settings)
         : world(world), death(death), settings(settings), ambulance(world), helicopter(world)
@@ -28,7 +29,7 @@ public:
     void stop();
 
     Step phase() const { return at; }
-    bool can_skip() const { return at == Step::down || at == Step::riding; }
+    bool can_skip() const { return at == Step::down || at == Step::carried || at == Step::riding; }
 
 private:
     void enter(Step next, std::uint64_t now);
@@ -39,6 +40,9 @@ private:
     void bring_back(std::uint64_t now);
     void lie_down(std::uint64_t now);
     void wait_for_help(bool skip_held, std::uint64_t now);
+    void help_arrived(std::uint64_t now);
+    void take_along(std::uint64_t now);
+    void lie_on_stretcher(std::uint64_t now);
     void ride_along(bool skip_held, std::uint64_t now);
     void wake_up(std::uint64_t now);
     void give_up(const std::string& reason, std::uint64_t now);
@@ -55,6 +59,7 @@ private:
     Help* help = &ambulance;
     Down body;
     Fade fade{world};
+    Stretcher stretcher{world, fade};
     Ride ride{world, fade};
     Admission admission{world, fade};
     Spot fallen;
@@ -69,6 +74,7 @@ private:
     std::string notice;
     std::uint64_t notice_until = 0;
     bool forced = false;
+    bool arrived = false;
     bool had_ambulance = false;
     bool had_helicopter = false;
 };

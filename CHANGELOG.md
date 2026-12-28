@@ -4,6 +4,21 @@ All notable changes to RealDeath are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-28
+
+### Added
+
+- The medics put you on a stretcher and push you to the ambulance or helicopter, before the ride to the hospital.
+- `stretcher` in `RealDeath.ini`. Set it to `0` to skip the stretcher.
+
+### Changed
+
+- RealDeath is now built for VISE 1.2.0.
+
+### Fixed
+
+- Lucia lay the wrong way around in the bed of Vice City Hospital.
+
 ## [0.4.1] - 2026-12-27
 
 ### Added
@@ -58,7 +73,8 @@ The first version.
 - The normal respawn on missions, in water, far from a road, or when the ambulance can't get to you.
 
 [Unreleased]: https://github.com/itzdaimy/RealDeath/compare/v0.5.0...HEAD
-[0.5.0]: https://github.com/itzdaimy/RealDeath/compare/v0.4.0...v0.5.0
+[0.5.0]: https://github.com/itzdaimy/RealDeath/compare/v0.4.1...v0.5.0
+[0.4.1]: https://github.com/itzdaimy/RealDeath/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/itzdaimy/RealDeath/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/itzdaimy/RealDeath/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/itzdaimy/RealDeath/compare/v0.2.0...v0.2.1

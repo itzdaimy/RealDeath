@@ -3,6 +3,7 @@
 #include "input/buttons.hpp"
 #include "rescue/death.hpp"
 
+#include <numbers>
 #include <utility>
 
 namespace realdeath {
@@ -79,15 +80,16 @@ bool Admission::loaded(std::uint64_t now)
 void Admission::arrive(std::uint64_t now)
 {
     const auto& game = world.game;
-    world.log("hospital: there after " + seconds(now - since) + (lying_down ? ", in bed" : ", at the door"));
+    world.log("hospital: there after " + seconds(now - since) + (lying_down ? ", in bed" : ", at the door") + (world.lucia() ? ", Lucia" : ""));
     game.run(TASK::CLEAR_PED_TASKS_IMMEDIATELY, person, false, false);
     game.run(ENTITY::FREEZE_ENTITY_POSITION, person, true);
     game.run(ENTITY::SET_ENTITY_COORDS_NO_OFFSET, person, goal.place, false, false, false, 0.f);
-    game.run(ENTITY::SET_ENTITY_HEADING, person, goal.heading);
+    const float facing = goal.heading + (lying_down && world.lucia() ? std::numbers::pi_v<float> : 0.f);
+    game.run(ENTITY::SET_ENTITY_HEADING, person, facing);
     game.run(WEAPON::SET_CURRENT_PED_WEAPON, person, bare_hands, true, 0, false, false, 0);
     set_health(world, person, health_after);
     if (lying_down)
-        game.run(TASK::TASK_START_SCENARIO_IN_PLACE_HASH, person, order.rest.scenario, -1, false, std::uint32_t{0}, goal.heading, false);
+        game.run(TASK::TASK_START_SCENARIO_IN_PLACE_HASH, person, order.rest.scenario, -1, false, std::uint32_t{0}, facing, false);
     enter(Step::settling, now);
 }
 

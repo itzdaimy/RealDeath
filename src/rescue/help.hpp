@@ -1,6 +1,6 @@
 #pragma once
 
-#include "world/world.hpp"
+#include "rescue/medic.hpp"
 
 #include <cstdint>
 #include <string>
@@ -14,6 +14,13 @@ struct Paint {
     std::uint32_t preset;
 };
 
+struct Crew {
+    NativeHandle car;
+    Medic* pusher = nullptr;
+    Medic* helper = nullptr;
+    bool from_behind = false;
+};
+
 class Help {
 public:
     virtual ~Help() = default;
@@ -21,6 +28,7 @@ public:
     virtual void update(std::uint64_t now) = 0;
     virtual void dismiss() = 0;
     virtual bool take_along(NativeHandle passenger, int seat, std::uint64_t now) = 0;
+    virtual Crew crew() = 0;
     virtual std::string_view name() const = 0;
     virtual bool here() const = 0;
     virtual bool treated() const = 0;

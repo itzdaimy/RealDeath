@@ -11,6 +11,7 @@ public:
     static std::filesystem::path place();
 
     bool hospital() const;
+    bool stretcher() const;
     bool goes_to(std::string_view hospital) const;
 
 private:

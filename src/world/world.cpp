@@ -24,7 +24,17 @@ constexpr std::uint64_t check_time = 1'000;
 
 const char* name(World::Kind kind)
 {
-    return kind == World::Kind::person ? "person" : "vehicle";
+    return kind == World::Kind::person ? "person" : kind == World::Kind::vehicle ? "vehicle" : "object";
+}
+
+std::optional<std::uint32_t> make(vise::Host host, World::Kind kind, std::uint64_t model, Vec3 place, float heading)
+{
+    switch (kind) {
+    case World::Kind::person: return vise::spawn::create_ped_tracked(host, model, place, heading);
+    case World::Kind::vehicle: return vise::spawn::create_vehicle_tracked(host, model, place, heading);
+    case World::Kind::object: return vise::spawn::create_object_tracked(host, model, place, false);
+    }
+    return std::nullopt;
 }
 
 struct Stopwatch {
@@ -100,9 +110,7 @@ void World::step(Thing& thing, std::uint64_t now)
             return give_up(thing);
         if (!game.read<bool>(STREAMING::HAS_MODEL_LOADED, thing.model).value_or(false))
             return;
-        thing.request = (thing.kind == Kind::person ? vise::spawn::create_ped_tracked(host, thing.model, thing.position, thing.heading)
-                                                    : vise::spawn::create_vehicle_tracked(host, thing.model, thing.position, thing.heading))
-                            .value_or(0);
+        thing.request = make(host, thing.kind, thing.model, thing.position, thing.heading).value_or(0);
         if (!thing.request)
             return;
         thing.phase = Phase::coming;
@@ -122,6 +130,8 @@ void World::step(Thing& thing, std::uint64_t now)
         thing.entity = result->entity;
         (void)vise::spawn::create_release(host, std::exchange(thing.request, 0));
         game.run(ENTITY::SET_ENTITY_AS_MISSION_ENTITY, thing.entity, true, true);
+        if (thing.kind == Kind::object)
+            game.run(ENTITY::SET_ENTITY_HEADING, thing.entity, thing.heading);
         thing.phase = thing.unwanted ? Phase::leaving : Phase::here;
         thing.since = now;
         return;
@@ -138,7 +148,7 @@ void World::step(Thing& thing, std::uint64_t now)
         take_out(thing);
         thing.phase = Phase::checking;
         thing.since = now;
-        if constexpr (!REALDEATH_DEV)
+        if (!REALDEATH_DEV || thing.kind == Kind::object)
             give_up(thing);
         return;
     case Phase::checking:
@@ -168,9 +178,14 @@ void World::release_model(Thing& thing) const
 void World::take_out(const Thing& thing) const
 {
     const Stopwatch watch{*this, "removing something"};
+    if (thing.kind == Kind::object)
+        game.run(ENTITY::DETACH_ENTITY, thing.entity, true, false);
     game.run(ENTITY::SET_ENTITY_AS_MISSION_ENTITY, thing.entity, true, true);
     alignas(16) NativeHandle target = thing.entity;
-    game.run(thing.kind == Kind::person ? ENTITY::DELETE_ENTITY : VEHICLE::DELETE_VEHICLE, &target);
+    game.run(thing.kind == Kind::person    ? ENTITY::DELETE_ENTITY :
+             thing.kind == Kind::vehicle ? VEHICLE::DELETE_VEHICLE :
+                                           OBJECT::DELETE_OBJECT,
+             &target);
 }
 
 bool World::still_there(const Thing& thing) const
@@ -298,6 +313,23 @@ bool World::seated(NativeHandle person) const
 int World::seats(NativeHandle car) const
 {
     return game.read<std::int32_t>(VEHICLE::GET_VEHICLE_MODEL_NUMBER_OF_SEATS, model(car)).value_or(4);
+}
+
+std::optional<Bounds> World::bounds(NativeHandle entity) const
+{
+    vise::game::AlignedVec3 low{}, high{};
+    if (!game.run(MISC::GET_MODEL_DIMENSIONS, model(entity), &low, &high))
+        return std::nullopt;
+    const Bounds size{low.to_vec3(), high.to_vec3()};
+    const auto fits = [](float side) { return std::isfinite(side) && side > 0.05f && side < 40; };
+    if (!fits(size.high.x - size.low.x) || !fits(size.high.y - size.low.y) || !fits(size.high.z - size.low.z))
+        return std::nullopt;
+    return size;
+}
+
+bool World::lucia() const
+{
+    return vise::game::Protagonist(host).is_lucia();
 }
 
 float World::behind_camera() const

@@ -66,6 +66,7 @@ std::unique_ptr<Trial> skip_trial(TestStage& stage);
 std::unique_ptr<Trial> ride_trial(TestStage& stage);
 std::unique_ptr<Trial> spots_trial(TestStage& stage);
 std::unique_ptr<Trial> room_trial(TestStage& stage);
+std::unique_ptr<Trial> stretcher_trial(TestStage& stage);
 
 Trials all_trials(TestStage& stage);
 

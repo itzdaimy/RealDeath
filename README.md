@@ -8,7 +8,7 @@
   When you die in offline GTA VI story mode, an ambulance or a helicopter comes to get you back on your feet.
 </p>
 
-You no longer wake up somewhere nearby right away. You stay on the ground, an ambulance drives to you with its siren on, and two medics get out to treat you. Out in the middle of nowhere, a helicopter lands next to you instead. They take you along, and you wake up in the hospital. Don't feel like waiting? Hold one button and you get the normal respawn.
+You no longer wake up somewhere nearby right away. You stay on the ground, an ambulance drives to you with its siren on, and two medics get out to treat you. Out in the middle of nowhere, a helicopter lands next to you instead. They put you on a stretcher, push you to the door and take you along, and you wake up in the hospital. Don't feel like waiting? Hold one button and you get the normal respawn.
 
 <p align="center">
   <a href="https://github.com/itzdaimy/RealDeath/actions/workflows/ci.yml"><img src="https://github.com/itzdaimy/RealDeath/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
@@ -26,6 +26,10 @@ You no longer wake up somewhere nearby right away. You stay on the ground, an am
 </p>
 
 <p align="center">
+  <img src="assets/screenshots/on_gurney.jpg" alt="Lucia on a stretcher, pushed by one medic while the other walks ahead" width="840">
+</p>
+
+<p align="center">
   <img src="assets/screenshots/hospital_bed.jpg" alt="Jason waking up in a hospital bed, seen from above" width="840">
 </p>
 
@@ -34,7 +38,7 @@ You no longer wake up somewhere nearby right away. You stay on the ground, an am
 - A real ambulance with a driver and a medic, with lights and siren, that also drives off the road to get to you
 - A helicopter with a pilot and two medics when you are far from a road, or when the ambulance takes too long
 - Both show up on your minimap, so you can see them coming
-- Two medics who walk to you, treat you and leave again
+- Two medics who walk to you and treat you, then put you on a stretcher and push you to the ambulance or helicopter
 - A short ride in the back, in first person, and then you wake up at the nearest hospital with half your health
 - Seven hospitals all over the map. In Vice City Hospital you wake up in a bed, at the others in front of the entrance
 - Would you rather get up where you died? Turn the hospital off in the [settings](#settings)
@@ -59,14 +63,14 @@ The game still puts you somewhere near where you died when:
 | | Supported |
 | --- | --- |
 | Game | GTA VI 1.0.2.1, offline story mode |
-| Plugin host | VISE 1.0.1 |
+| Plugin host | VISE 1.2.0 |
 | System | Windows 10 or 11, x64 |
 
 RealDeath checks the game build when it starts and does not load on anything else.
 
 ## Install
 
-1. Install [VISE 1.0.1](https://github.com/letilav0/VISE/releases/tag/v1.0.1) if you don't have it yet.
+1. Install [VISE 1.2.0](https://github.com/letilav0/VISE/releases/tag/v1.2.0) if you don't have it yet.
 2. Download `RealDeath-<version>-windows-x64.zip` from the [latest release](https://github.com/itzdaimy/RealDeath/releases/latest) and extract it.
 3. Close the game and copy `RealDeath.asi` into your VISE `plugins` folder.
 
@@ -79,6 +83,7 @@ The mod makes `RealDeath.ini` in your `plugins` folder the first time it starts.
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `hospital` | `1` | You ride along and wake up in the hospital. With `0` you get up where you died. |
+| `stretcher` | `1` | The medics push you to the ambulance or helicopter on a stretcher. With `0` you're inside right away. |
 
 Under `[Hospitals]` every hospital has its own line. Put the ones you don't want on `0`, and you wake up at the nearest one that is left. This way you always go to Vice City Hospital:
 
@@ -113,6 +118,7 @@ Look for lines that start with `RealDeath:` in `vise.log`.
 | `ambulance: no closer at …` | The ambulance was stuck, so it was put on a road closer to you or the medics walk the last part. |
 | `helicopter: There's nowhere to land, …` | There is no open, flat ground close to you, so no helicopter can come. |
 | `rescue: the ambulance takes too long, …` | A helicopter took over from the ambulance. |
+| `stretcher: pushed for …, took too long, …` | The medics couldn't get to the door in 30 seconds, so you were put inside. |
 | `hospital: didn't load, …` | The room didn't load in time, so you got up where you died. |
 | `stopped, …` | Something went wrong and the mod turned itself off. Restart the game. |
 
